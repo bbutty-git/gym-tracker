@@ -26,7 +26,12 @@ const SEED = {
         { reps: '5', weight: '185', type: 'working', max: false, extra: null }] }] }
   ],
   deleted: [],
-  profile: { unit: 'lbs', profileUpdatedAt: 1 }
+  profile: { unit: 'lbs', profileUpdatedAt: 1 },
+  // written by the app; the connector must carry these through every write untouched
+  templates: [{ id: 'tpl_1', name: 'Push day', createdAt: 5, editedAt: 5, source: 'claude',
+    exercises: [{ name: 'Bench Press', notes: 'Pause on chest', sets: [{ weight: '185', reps: '8' }] }] }],
+  deletedTemplates: ['tpl_0'],
+  futureKey: { kept: true }
 };
 
 const fake = await startFakeSupabase(SEED);
@@ -211,17 +216,34 @@ ok('workout_stats counts all workouts', stats.includes('2 workouts'), stats);
 const logged = await call('log_workout', {
   dateISO: '2026-08-22', type: 'Hypertrophy', bodyParts: ['Back'],
   exercises: [{ name: 'Barbell Row', sets: [
-    { reps: 8, weight: 185 }, { reps: 8, weight: 185, max: true }, { reps: 12, weight: 95, type: 'warmup' }] }]
+    { reps: 8, weight: 185 }, { reps: 8, weight: 185, max: true }, { reps: 12, weight: 95, type: 'warmup' }] },
+    { name: 'Lat Pulldown', sets: [
+      { reps: 10, weight: 120, grip: 'neutral grip', brand: 'Hammer Strength', tempo: 'longpause' }] }]
 });
 ok('log_workout writes the workout', logged.includes('Barbell Row') && logged.includes('185lbs x 8'), logged);
 
 const afterLog = fake.current();
+ok('log_workout keeps saved templates and their tombstones',
+  afterLog.templates?.[0]?.id === 'tpl_1' && afterLog.templates[0].exercises[0].notes === 'Pause on chest' &&
+  afterLog.deletedTemplates?.[0] === 'tpl_0', JSON.stringify({ t: afterLog.templates, d: afterLog.deletedTemplates }));
+ok('log_workout keeps keys it does not know', afterLog.futureKey?.kept === true, JSON.stringify(afterLog.futureKey));
 const added = afterLog.history.find((w) => w.dateISO === '2026-08-22');
 ok('logged workout reaches the database', !!added);
 ok('logged workout has editedAt set so the app merge keeps it', !!added && added.editedAt > 0);
 ok('logged sets use the app string shape', !!added && added.exercises[0].sets[0].reps === '8' && added.exercises[0].sets[0].weight === '185');
-ok('warm-up set kept its type', !!added && added.exercises[0].sets[2].type === 'warmup');
-ok('only one max set survives', !!added && added.exercises[0].sets.filter((s) => s.max).length === 1);
+ok('retired Max Set and warm-up inputs are ignored',
+  !!added && added.exercises[0].sets.every((s) => s.type === 'working' && s.max === false), JSON.stringify(added?.exercises[0].sets));
+const pd = added?.exercises[1]?.sets[0];
+ok('grip, brand and tempo are saved on the set',
+  !!pd && pd.grip === 'neutral grip' && pd.brand === 'Hammer Strength' && pd.tempo === 'longpause', JSON.stringify(pd));
+ok('sets without grip, brand or tempo store null like the app',
+  !!added && added.exercises[0].sets[0].grip === null && added.exercises[0].sets[0].brand === null && added.exercises[0].sets[0].tempo === null);
+ok('log_workout shows grip, brand and tempo', logged.includes('Hammer Strength') && logged.includes('neutral grip') && logged.includes('Long Pause'), logged);
+
+const upEx = await call('update_workout', { id: added.startedAt, exercises: [
+  { name: 'Cable Row', sets: [{ reps: 12, weight: 90, grip: 'wide grip', tempo: 'paused' }] }] });
+const upSet = fake.current().history.find((w) => w.startedAt === added.startedAt)?.exercises[0]?.sets[0];
+ok('update_workout keeps grip and tempo', !!upSet && upSet.grip === 'wide grip' && upSet.tempo === 'paused', upEx);
 
 const upd = await call('update_workout', { id: added.startedAt, comment: 'felt strong', bodyParts: ['Back', 'Biceps'] });
 ok('update_workout edits in place', upd.includes('felt strong'), upd);

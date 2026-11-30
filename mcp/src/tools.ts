@@ -10,9 +10,9 @@ import { readState, mutateState, userClient } from './store.js';
 import {
   BODY_PARTS,
   EXTRAS,
+  TEMPO_KEYS,
   WORKOUT_TYPES,
   describeSet,
-  enforceSingleMax,
   findWorkout,
   isISODate,
   normalizeSet,
@@ -33,12 +33,10 @@ const text = (s: string) => ({ content: [{ type: 'text' as const, text: s }] });
 const setInput = z.object({
   reps: z.union([z.number(), z.string()]).describe('Reps performed, e.g. 8'),
   weight: z.union([z.number(), z.string()]).describe('Weight used, in the profile unit. Use 0 for bodyweight.'),
-  type: z.enum(['working', 'warmup']).optional().describe('Defaults to working.'),
-  max: z.boolean().optional().describe('Mark this as the exercise\'s Max Set. At most one per exercise.'),
   extra: z.enum(EXTRAS).nullish().describe('Optional set tag.'),
-  grip: z.string().optional().describe('Grip type for cable machines, e.g. "wide grip", "rope".'),
-  brand: z.string().optional().describe('Machine brand, e.g. "Hammer Strength", "Life Fitness".'),
-  tempo: z.enum(['paused', 'longpause']).optional().describe('Rep tempo: paused or long pause. Leave unset for normal.')
+  grip: z.string().nullish().describe('Grip type for cable machines, e.g. "wide grip", "neutral grip", "rope".'),
+  brand: z.string().nullish().describe('Machine brand, e.g. "Hammer Strength", "Life Fitness".'),
+  tempo: z.enum(TEMPO_KEYS).nullish().describe('Rep tempo: paused or long pause. Leave unset for normal.')
 });
 
 const exerciseInput = z.object({
@@ -55,7 +53,7 @@ function toExercise(ex: z.infer<typeof exerciseInput>): Exercise {
   return {
     name: ex.name.trim(),
     notes: ex.notes || '',
-    sets: enforceSingleMax(ex.sets.map(normalizeSet)),
+    sets: ex.sets.map(normalizeSet),
     ...(ex.superset ? { superset: ex.superset } : {})
   };
 }

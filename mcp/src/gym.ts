@@ -6,26 +6,36 @@
  * the same key and bump editedAt or the app will quietly discard it on next sync.
  */
 
-export const SET_TYPES = ['working', 'warmup'] as const;
-export type SetType = (typeof SET_TYPES)[number];
+/**
+ * Old sets may say 'warmup'; the app dropped the warm-up/working picker on
+ * 2026-11-26 and writes 'working' on every new set, so this server does too.
+ */
+export type SetType = 'working' | 'warmup';
 
 /** Set tags the app knows. Anything else is normalised to null ("No Tag"). */
 export const EXTRAS = ['assisted', 'drop', 'restpause', 'half'] as const;
 export type Extra = (typeof EXTRAS)[number];
 
 export const WORKOUT_TYPES = ['Deload', 'Hypertrophy', 'Strength'] as const;
+/** Rep tempo keys and the labels the app shows for them (index.html TEMPOS). */
+export const TEMPOS = { paused: 'Paused', longpause: 'Long Pause' } as const;
+export type Tempo = keyof typeof TEMPOS;
+export const TEMPO_KEYS = Object.keys(TEMPOS) as [Tempo, ...Tempo[]];
+
 export const BODY_PARTS = ['Chest', 'Back', 'Shoulders', 'Biceps', 'Triceps', 'Legs', 'Glutes', 'Core'] as const;
 
 /** reps and weight are strings in the app — they come straight off text inputs. */
 export interface GymSet {
   reps: string;
   weight: string;
+  /** Kept only so old data round-trips; new sets are always 'working'. */
   type: SetType;
+  /** Retired Max Set flag (removed 2026-11-26). Old sets may be true; new ones are false. */
   max: boolean;
   extra: Extra | null;
-  grip?: string | null;
-  brand?: string | null;
-  tempo?: string | null;
+  grip: string | null;
+  brand: string | null;
+  tempo: Tempo | null;
 }
 
 export interface Exercise {
@@ -66,6 +76,11 @@ export interface GymState {
   history: Workout[];
   deleted: string[];
   profile: Profile;
+  /** Saved workout templates and their delete tombstones; passed through untouched until the template tools land. */
+  templates?: unknown[];
+  deletedTemplates?: string[];
+  /** Any other key the app stores; carried through so a write never erases it. */
+  [key: string]: unknown;
 }
 
 export const EMPTY_STATE: GymState = { history: [], deleted: [], profile: {} };
@@ -86,27 +101,31 @@ export function todayISO(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
-/** Coerce loose tool input into the app's set shape. Unknown tags become null. */
+const clean = (v: string | null | undefined): string | null => (v && v.trim()) || null;
+
+/**
+ * Coerce loose tool input into the set shape the app's logSet() writes.
+ * Unknown tags and tempos become null; type/max get the app's fixed defaults.
+ */
 export function normalizeSet(raw: {
   reps: number | string;
   weight: number | string;
-  type?: string;
-  max?: boolean;
   extra?: string | null;
   grip?: string | null;
   brand?: string | null;
   tempo?: string | null;
 }): GymSet {
   const extra = raw.extra && (EXTRAS as readonly string[]).includes(raw.extra) ? (raw.extra as Extra) : null;
+  const tempo = raw.tempo && raw.tempo in TEMPOS ? (raw.tempo as Tempo) : null;
   return {
     reps: String(raw.reps ?? '').trim(),
     weight: String(raw.weight ?? '').trim(),
-    type: raw.type === 'warmup' ? 'warmup' : 'working',
-    max: !!raw.max,
+    type: 'working',
+    max: false,
     extra,
-    grip: raw.grip || null,
-    brand: raw.brand || null,
-    tempo: raw.tempo || null
+    grip: clean(raw.grip),
+    brand: clean(raw.brand),
+    tempo
   };
 }
 
@@ -122,12 +141,6 @@ export function supersetNumbers(exercises: Exercise[]): number[] {
     i = j;
   }
   return no;
-}
-
-/** Only one set per exercise may carry the Max Set flame, same as the app. */
-export function enforceSingleMax(sets: GymSet[]): GymSet[] {
-  const last = sets.map((s) => s.max).lastIndexOf(true);
-  return sets.map((s, i) => ({ ...s, max: s.max && i === last }));
 }
 
 export function setVolume(s: GymSet): number {
@@ -155,6 +168,7 @@ export function findWorkout(hist: Workout[], startedAt: number): Workout | undef
   return hist.find((w) => w.startedAt === startedAt);
 }
 
+/** Same tags as the app's history view; old warm-up and Max Set flags still show. */
 export function describeSet(s: GymSet, unit: string): string {
   const tags = [
     s.type === 'warmup' ? 'warm up' : null,
@@ -162,7 +176,7 @@ export function describeSet(s: GymSet, unit: string): string {
     s.extra ? s.extra : null,
     s.brand ? s.brand : null,
     s.grip ? s.grip : null,
-    s.tempo ? s.tempo : null
+    s.tempo ? TEMPOS[s.tempo as Tempo] || s.tempo : null
   ].filter(Boolean);
   return `${s.weight}${unit} x ${s.reps}${tags.length ? ` [${tags.join(', ')}]` : ''}`;
 }
