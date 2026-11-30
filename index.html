@@ -2196,6 +2196,13 @@ function renderDoneExercises() {
   const plan = (workout && workout.plan) || [];
   // a loaded workout shows every exercise: done ones, the one open now, and what's still to do
   const planMode = !!(workout && (workout.fromPlan || plan.length));
+  // a workout loaded before plan positions existed: number what's left so chips can find it
+  if (plan.some(p => p.po == null)) {
+    let next = 1;
+    plan.forEach(p => { if (p.po == null) p.po = next++; });
+    slotList().forEach(ex => { if (ex.po == null) ex.po = 0; });   // the open one came first
+    if (store.active) store.active = workout;
+  }
   if (!list.length && !planMode) { el.style.display = 'none'; el.innerHTML = ''; return; }
   el.style.display = 'flex';
   const doneChip = r => {
