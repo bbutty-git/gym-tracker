@@ -187,8 +187,8 @@ ok('initialize succeeds', init.result?.serverInfo?.name === 'gym-tracker', JSON.
 
 const list = await rpc('tools/list', {});
 const names = (list.result?.tools || []).map((t) => t.name).sort();
-ok('all eight tools are exposed',
-  JSON.stringify(names) === JSON.stringify(['delete_workout','exercise_history','get_workout','list_workouts','log_bodyweight','log_workout','update_workout','workout_stats']),
+ok('all eleven tools are exposed',
+  JSON.stringify(names) === JSON.stringify(['delete_template','delete_workout','exercise_history','get_workout','list_templates','list_workouts','log_bodyweight','log_workout','save_template','update_workout','workout_stats']),
   JSON.stringify(names));
 
 const call = async (name, args) => {
@@ -258,6 +258,55 @@ ok('delete_workout removes it', del.includes('Deleted'), del);
 ok('deleted workout is gone from history', !fake.current().history.some((w) => w.startedAt === added.startedAt));
 ok('delete leaves a tombstone so it will not resync',
   fake.current().deleted.includes(String(added.startedAt)), JSON.stringify(fake.current().deleted));
+
+/* ---------- saved workouts (templates) ---------- */
+const saved = await call('save_template', {
+  name: 'Push day, Thu', type: 'Hypertrophy', bodyParts: ['Chest', 'Triceps'], comment: 'Rest 90s',
+  exercises: [
+    { name: 'Incline DB Press', notes: 'Elbows 45, 3s down', sets: [{ weight: 60, reps: 10 }, { weight: 65, reps: 8, extra: 'drop' }] },
+    { name: 'Cable Fly', notes: 'Squeeze 1s', superset: 'A', sets: [{ weight: 30, reps: 12, grip: 'D handle' }] },
+    { name: 'Tricep Pushdown', superset: 'A', sets: [{ weight: 50, reps: 12, tempo: 'paused' }] }
+  ]
+});
+ok('save_template confirms and points at Load a workout', saved.startsWith('Saved.') && saved.includes('Load a workout'), saved);
+ok('save_template echoes notes and the superset', saved.includes('note: Elbows 45, 3s down') && saved.includes('[superset 1]'), saved);
+let tpls = fake.current().templates;
+const pushT = tpls.find((t) => t.name === 'Push day, Thu');
+ok('template is stored next to the app\'s existing ones', tpls.length === 2 && tpls.some((t) => t.id === 'tpl_1'), JSON.stringify(tpls.map((t) => t.id)));
+ok('template has id, timestamps and source the app merges on',
+  /^tpl_\d+$/.test(pushT?.id) && pushT.editedAt === pushT.createdAt && pushT.source === 'claude', JSON.stringify(pushT));
+ok('template sets use the app\'s set shape',
+  JSON.stringify(pushT?.exercises[0].sets[1]) === JSON.stringify({ reps: '8', weight: '65', type: 'working', max: false, extra: 'drop', grip: null, brand: null, tempo: null }),
+  JSON.stringify(pushT?.exercises[0].sets[1]));
+ok('template keeps notes, superset labels, grip, tempo and comment',
+  pushT.exercises[0].notes === 'Elbows 45, 3s down' && pushT.exercises[1].superset === 'A' && pushT.exercises[2].superset === 'A' &&
+  pushT.exercises[1].sets[0].grip === 'D handle' && pushT.exercises[2].sets[0].tempo === 'paused' && pushT.comment === 'Rest 90s',
+  JSON.stringify(pushT));
+
+const listedT = await call('list_templates', {});
+ok('list_templates shows both, newest first', listedT.indexOf('Push day, Thu') < listedT.indexOf('Push day\n') && listedT.includes(pushT.id), listedT);
+const oneT = await call('list_templates', { id: pushT.id });
+ok('list_templates with an id shows it in full', oneT.includes('note: Squeeze 1s') && oneT.includes('Comment: Rest 90s'), oneT);
+
+const again = await call('save_template', { name: 'push day, thu', exercises: [{ name: 'Dips', sets: [{ weight: 0, reps: 10 }] }], replace: true });
+tpls = fake.current().templates;
+ok('replace: true overwrites the same name in place, keeping its id',
+  again.startsWith('Replaced.') && tpls.length === 2 && tpls.find((t) => t.id === pushT.id)?.exercises[0].name === 'Dips' &&
+  tpls.find((t) => t.id === pushT.id).editedAt > pushT.editedAt, JSON.stringify(tpls));
+const dup = await call('save_template', { name: 'Push day', exercises: [{ name: 'Dips', sets: [{ weight: 0, reps: 8 }] }] });
+ok('saving a taken name without replace adds a second one and says so', dup.includes('replace: true') && fake.current().templates.length === 3, dup);
+const byName = await call('delete_template', { name: 'Push day' });
+ok('delete by an ambiguous name asks for the id', byName.includes('pass the id'), byName);
+
+const delT = await call('delete_template', { id: 'tpl_1' });
+const afterDel = fake.current();
+ok('delete_template removes it and tombstones the id',
+  delT.startsWith('Deleted') && !afterDel.templates.some((t) => t.id === 'tpl_1') && afterDel.deletedTemplates.includes('tpl_1') && afterDel.deletedTemplates.includes('tpl_0'),
+  JSON.stringify({ t: afterDel.templates.map((t) => t.id), d: afterDel.deletedTemplates }));
+ok('deleting again reports nothing to delete', (await call('delete_template', { id: 'tpl_1' })).startsWith('No saved workout'));
+ok('template writes keep keys they do not manage', afterDel.futureKey?.kept === true && afterDel.history.length > 0);
+const big = await call('save_template', { name: 'Too long', exercises: [{ name: 'Curl', sets: Array.from({ length: 21 }, () => ({ weight: 20, reps: 10 })) }] });
+ok('more than 20 sets on an exercise is refused', big.includes('20 or fewer') && !fake.current().templates.some((t) => t.name === 'Too long'), big);
 
 const missing = await call('get_workout', { id: 424242 });
 ok('unknown id fails cleanly', missing.includes('No workout found'), missing);

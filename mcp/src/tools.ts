@@ -10,6 +10,7 @@ import { readState, mutateState, userClient } from './store.js';
 import {
   BODY_PARTS,
   EXTRAS,
+  TEMPLATE_CAP,
   TEMPO_KEYS,
   WORKOUT_TYPES,
   describeSet,
@@ -19,12 +20,14 @@ import {
   supersetNumbers,
   setVolume,
   sortHistory,
+  sortTemplates,
   todayISO,
   workingSets,
   workoutKey,
   workoutSetCount,
   workoutVolume,
   type Exercise,
+  type Template,
   type Workout
 } from './gym.js';
 
@@ -56,6 +59,20 @@ function toExercise(ex: z.infer<typeof exerciseInput>): Exercise {
     sets: ex.sets.map(normalizeSet),
     ...(ex.superset ? { superset: ex.superset } : {})
   };
+}
+
+function templateText(t: Template, unit: string): string {
+  const meta = [t.type, (t.bodyParts || []).join(', ')].filter(Boolean).join(' · ');
+  const lines = [`${t.name}${meta ? ` — ${meta}` : ''}   id: ${t.id}`, ''];
+  const ssNo = supersetNumbers(t.exercises);
+  t.exercises.forEach((ex, e) => {
+    lines.push(ssNo[e] ? `${ex.name}  [superset ${ssNo[e]}]` : ex.name);
+    ex.sets.forEach((s, i) => lines.push(`  ${i + 1}. ${describeSet(s, unit)}`));
+    if (ex.notes) lines.push(`  note: ${ex.notes}`);
+    lines.push('');
+  });
+  if (t.comment) lines.push(`Comment: ${t.comment}`);
+  return lines.join('\n').trimEnd();
 }
 
 function unitOf(profileUnit: string | undefined): string {
@@ -96,8 +113,11 @@ export function buildServer(session: Session): McpServer {
       instructions:
         'Read and update the user\'s Gym Tracker workout log. Weights and reps are stored as ' +
         'strings in the unit given by the profile (usually lbs). A workout is identified by its ' +
-        'numeric "id" (its startedAt timestamp). Prefer log_workout for a session that already ' +
-        'happened; the app owns in-progress workouts and plans, which do not sync.'
+        'numeric "id" (its startedAt timestamp). Use log_workout only for a session that already ' +
+        'happened. When the user wants a workout to do later, use save_template: it appears in the ' +
+        'app under Load a workout, prefilled, and the user deletes it there or via delete_template. ' +
+        'Put form cues, targets and rest times in each exercise\'s notes. The app owns in-progress ' +
+        'workouts, which do not sync.'
     }
   );
 
@@ -374,6 +394,147 @@ export function buildServer(session: Session): McpServer {
         s.profile.profileUpdatedAt = Date.now(); // profile is last-write-wins on merge
       });
       return text(`Bodyweight ${value} ${unitOf(state.profile.unit)} recorded for ${date}.`);
+    }
+  );
+
+  /* ----------------------------- templates ---------------------------- */
+
+  server.registerTool(
+    'save_template',
+    {
+      title: 'Save a workout to do later',
+      description:
+        'Save a prefilled workout the user will do later. It shows up in the app under Load a workout ' +
+        '(the app syncs when that sheet opens); loading it prefills every exercise, set and note, and ' +
+        'the user can still change anything. Put form cues, targets and rest in each exercise\'s notes. ' +
+        'Reuse the user\'s existing exercise names (check exercise_history or list_workouts) so stats line up.',
+      inputSchema: {
+        name: z.string().trim().min(1).max(60).describe('Short name shown in the app, e.g. "Push day, Thu".'),
+        type: z.enum(WORKOUT_TYPES).optional(),
+        bodyParts: z.array(z.enum(BODY_PARTS)).optional(),
+        exercises: z.array(exerciseInput).min(1).max(30),
+        comment: z.string().max(500).optional().describe('Prefills the workout comment in the app.'),
+        replace: z
+          .boolean()
+          .optional()
+          .describe('Overwrite an existing saved workout with the same name instead of adding a second one.')
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false }
+    },
+    async ({ name, type, bodyParts, exercises, comment, replace }) => {
+      const tooMany = exercises.find((ex) => ex.sets.length > 20);
+      if (tooMany) return text(`"${tooMany.name}" has ${tooMany.sets.length} sets; keep it to 20 or fewer.`);
+      const longNote = exercises.find((ex) => (ex.notes || '').length > 500);
+      if (longNote) return text(`The notes for "${longNote.name}" are over 500 characters; shorten them.`);
+
+      const now = Date.now();
+      let tpl: Template = {
+        id: `tpl_${now}`,
+        name: name.trim(),
+        createdAt: now,
+        editedAt: now,
+        source: 'claude',
+        exercises: exercises.map(toExercise)
+      };
+      if (type) tpl.type = type;
+      if (bodyParts?.length) tpl.bodyParts = bodyParts;
+      if (comment?.trim()) tpl.comment = comment.trim();
+
+      let replaced = false;
+      let dropped: Template[] = [];
+      const state = await mutateState(sb(), session.userId, (s) => {
+        const del = new Set(s.deletedTemplates || []);
+        let list = (Array.isArray(s.templates) ? s.templates : []).filter((t) => t && !del.has(t.id));
+        const same = list.find((t) => t.name.trim().toLowerCase() === tpl.name.toLowerCase());
+        if (same && replace) {
+          tpl = { ...tpl, id: same.id, createdAt: same.createdAt }; // same id, newer editedAt wins the merge
+          list = list.filter((t) => t !== same);
+          replaced = true;
+        }
+        while (list.some((t) => t.id === tpl.id)) tpl.id = `tpl_${Number(tpl.id.slice(4)) + 1}`;
+        const sorted = sortTemplates([tpl, ...list]);
+        dropped = sorted.slice(TEMPLATE_CAP);
+        s.templates = sorted.slice(0, TEMPLATE_CAP);
+      });
+      const unit = unitOf(state.profile.unit);
+      const clash = !replaced && (state.templates || []).filter((t) => t.name.toLowerCase() === tpl.name.toLowerCase()).length > 1;
+      return text(
+        [
+          `${replaced ? 'Replaced' : 'Saved'}. In the app: Load a workout → "${tpl.name}".`,
+          clash ? `(There was already a saved workout called "${tpl.name}"; pass replace: true to overwrite instead.)` : '',
+          dropped.length ? `(The app keeps ${TEMPLATE_CAP} saved workouts, so the oldest was removed: ${dropped.map((t) => `"${t.name}"`).join(', ')}.)` : '',
+          '',
+          templateText(tpl, unit)
+        ].filter((l, i) => l || i === 3).join('\n')
+      );
+    }
+  );
+
+  server.registerTool(
+    'list_templates',
+    {
+      title: 'List saved workouts',
+      description: 'The saved workouts waiting in the app under Load a workout, newest first.',
+      inputSchema: {
+        id: z.string().optional().describe('Pass an id to see that saved workout in full.')
+      },
+      annotations: { readOnlyHint: true, openWorldHint: false }
+    },
+    async ({ id }) => {
+      const state = await readState(sb(), session.userId);
+      const del = new Set(state.deletedTemplates || []);
+      const list = sortTemplates((Array.isArray(state.templates) ? state.templates : []).filter((t) => t && !del.has(t.id)));
+      const unit = unitOf(state.profile.unit);
+      if (id) {
+        const t = list.find((x) => x.id === id);
+        return text(t ? templateText(t, unit) : `No saved workout with id ${id}.`);
+      }
+      if (!list.length) return text('No saved workouts. Use save_template to add one.');
+      return text(
+        list
+          .map((t) => {
+            const meta = [`${t.exercises.length} exercises`, (t.bodyParts || []).join(', '), t.createdAt ? `saved ${new Date(t.createdAt).toISOString().slice(0, 10)}` : '']
+              .filter(Boolean)
+              .join(' · ');
+            return `${t.name}\n  ${meta}\n  id: ${t.id}`;
+          })
+          .join('\n\n')
+      );
+    }
+  );
+
+  server.registerTool(
+    'delete_template',
+    {
+      title: 'Delete a saved workout',
+      description:
+        'Remove a saved workout from the app\'s Load a workout list on every device. Workouts already done from it stay in History.',
+      inputSchema: {
+        id: z.string().optional().describe('The id from list_templates.'),
+        name: z.string().optional().describe('Or the exact name, if no id.')
+      },
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false }
+    },
+    async ({ id, name }) => {
+      if (!id && !name) return text('Pass the id (from list_templates) or the exact name.');
+      let removed: Template | undefined;
+      let ambiguous = 0;
+      await mutateState(sb(), session.userId, (s) => {
+        const list = Array.isArray(s.templates) ? s.templates : [];
+        const del = new Set(s.deletedTemplates || []);
+        const live = list.filter((t) => t && !del.has(t.id));
+        const hits = id ? live.filter((t) => t.id === id) : live.filter((t) => t.name.trim().toLowerCase() === name!.trim().toLowerCase());
+        if (hits.length !== 1) { ambiguous = hits.length; return; }
+        removed = hits[0];
+        s.templates = list.filter((t) => t !== removed);
+        s.deletedTemplates = [...(s.deletedTemplates || []).filter((x) => x !== removed!.id), removed!.id].slice(-200);
+      });
+      if (!removed) {
+        return text(ambiguous > 1
+          ? `${ambiguous} saved workouts are called "${name}"; pass the id from list_templates.`
+          : `No saved workout ${id ? `with id ${id}` : `called "${name}"`}.`);
+      }
+      return text(`Deleted "${removed.name}". It disappears from the app on its next sync.`);
     }
   );
 

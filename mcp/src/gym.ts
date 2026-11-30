@@ -71,13 +71,36 @@ export interface Profile {
   profileUpdatedAt?: number;
 }
 
+/**
+ * A saved workout to do later. Mirrors the app: merged by id, newest editedAt wins,
+ * a deleted id stays deleted via deletedTemplates. The app keeps the newest 50.
+ */
+export interface Template {
+  id: string;
+  name: string;
+  createdAt: number;
+  editedAt: number;
+  source: 'claude' | 'app';
+  type?: string;
+  bodyParts?: string[];
+  comment?: string;
+  exercises: Exercise[];
+}
+
+export const TEMPLATE_CAP = 50;
+
+/** Newest first, the order the app lists them in. */
+export function sortTemplates(list: Template[]): Template[] {
+  return [...list].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+}
+
 /** The exact payload shape pushState() writes to gym_state.data. */
 export interface GymState {
   history: Workout[];
   deleted: string[];
   profile: Profile;
-  /** Saved workout templates and their delete tombstones; passed through untouched until the template tools land. */
-  templates?: unknown[];
+  /** Saved workouts the app lists under Load a workout, and ids deleted on any device. */
+  templates?: Template[];
   deletedTemplates?: string[];
   /** Any other key the app stores; carried through so a write never erases it. */
   [key: string]: unknown;
