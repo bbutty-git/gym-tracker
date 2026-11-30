@@ -197,6 +197,8 @@
   .exd-chip .n { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .exd-chip .c { flex-shrink: 0; color: var(--pink); }
   .exd-chip:active { background: var(--pink-soft); border-color: var(--pink-line); color: var(--text); }
+  .exd-chip.on { background: var(--pink-soft); border-color: var(--pink); color: var(--text); cursor: default; }
+  .exd-chip.todo { background: none; border-style: dashed; color: var(--dimmer); }
   /* "next up" from a loaded plan */
   .plan-next {
     display: flex; align-items: center; gap: 8px; margin-top: 9px;
@@ -2111,8 +2113,10 @@ function applyPlan(plan) {
   workout = {
     dateISO: homeDateISO, startedAt: Date.now(), exercises: [],
     current: newCurrent(), bodyParts: plan.bodyParts || [],
-    plan: plan.exercises.map(ex => Object.assign(
-      { name: ex.name, notes: ex.notes || '', sets: ex.sets.map(s => Object.assign({}, s)) },
+    fromPlan: true,
+    // po = position in the loaded workout, so an exercise put back keeps its place in the top row
+    plan: plan.exercises.map((ex, po) => Object.assign(
+      { po, name: ex.name, notes: ex.notes || '', sets: ex.sets.map(s => Object.assign({}, s)) },
       ex.superset ? { superset: ex.superset } : {}))
   };
   if (plan.type) workout.type = plan.type;
@@ -2123,59 +2127,120 @@ function applyPlan(plan) {
   renderRecoNote();
   toast('Workout loaded — edit anything as you go');
 }
-// pull the next planned exercise into the log screen, sets pre-filled and fully editable
+// pull a planned exercise into the log screen, sets pre-filled and fully editable.
 // A run of planned exercises sharing a superset label comes in together as one superset card.
-function nextPlannedRun() {
+function plannedRunAt(start) {
   const plan = (workout && workout.plan) || [];
-  if (!plan.length) return 0;
-  const id = plan[0].superset;
+  if (start < 0 || start >= plan.length) return 0;
+  const id = plan[start].superset;
   let n = 1;
-  while (id && n < plan.length && n < MAX_SLOTS && plan[n].superset === id) n++;
+  while (id && start + n < plan.length && n < MAX_SLOTS && plan[start + n].superset === id) n++;
   return n;
 }
-function loadNextPlanned() {
-  const n = nextPlannedRun();
+function nextPlannedRun() { return plannedRunAt(0); }
+const planSlotView = ex => JSON.stringify({ name: ex.name || '', notes: ex.notes || '', sets: ex.sets || [] });
+function loadPlannedAt(start) {
+  const n = plannedRunAt(start);
   if (!n) return false;
-  const slot = p => ({ name: p.name, notes: p.notes || '', sets: (p.sets || []).map(s => Object.assign({}, s)), pending: newPending() });
-  const run = workout.plan.splice(0, n).map(slot);
+  const taken = workout.plan.splice(start, n);
+  const slot = p => ({ po: p.po, name: p.name, notes: p.notes || '', sets: (p.sets || []).map(s => Object.assign({}, s)), pending: newPending() });
+  const run = taken.map(slot);
   workout.current = run[0];
   if (run.length > 1) workout.current.partners = run.slice(1);
+  workout.current.planRun = taken;   // what it looked like, so an untouched one can go back in the list
   return true;
 }
-function skipPlanned() {
-  const n = nextPlannedRun();
-  if (!n) return;
-  const next = workout.plan.slice(0, n).map(p => p.name).join(' + ');
-  workout.plan.splice(0, n);
-  persistDraft();
-  renderPlanNext();
-  toast('Skipped ' + next);
+function loadNextPlanned() { return loadPlannedAt(0); }
+// the open card came from the plan and nothing on it was changed
+function currentIsUntouchedPlan() {
+  const run = workout && workout.current && workout.current.planRun;
+  if (!run) return false;
+  const slots = slotList();
+  if (slots.length !== run.length) return false;
+  if (slots.some((ex, k) => { const e = readEntry(k); return e && e.typed; })) return false;
+  const field = (id, k, dflt) => { const el = sEl(id, k); return el ? el.value.trim() : (dflt || ''); };
+  return slots.every((ex, k) => planSlotView({ name: field('ex-name', k, ex.name), notes: field('ex-notes', k, ex.notes), sets: ex.sets }) ===
+    planSlotView({ name: run[k].name, notes: (run[k].notes || '').trim(), sets: run[k].sets }));
+}
+// Put the open card away before switching: an untouched planned exercise goes back into the
+// plan in its original place; anything else is filed as done, as Next exercise does.
+// Returns false if it can't switch (sets on an exercise with no name).
+function parkCurrent() {
+  if (editingKey) saveEditSet();
+  if (currentIsUntouchedPlan()) {
+    workout.plan = [...workout.plan, ...workout.current.planRun].sort((a, b) => (a.po || 0) - (b.po || 0));
+    workout.current = newCurrent();
+    return true;
+  }
+  captureCurrent();
+  if (blockOnUnnamedSets()) return false;
+  commitCurrentIntoList(true);
+  return true;
+}
+// tap an upcoming exercise in the top row to jump straight to it
+function goToPlanned(po) {
+  if (!workout || !workout.plan) return;
+  const target = workout.plan.find(p => p.po === po);
+  if (!target) return;
+  if (!parkCurrent()) return;
+  loadPlannedAt(workout.plan.indexOf(target));
+  store.active = workout;
+  renderExerciseCard();
+  toast('On ' + slotList().map(ex => ex.name).join(' + '));
 }
 // exercises already logged this workout — tap one to go back and fix it
 function renderDoneExercises() {
   const el = document.getElementById('ex-done');
   if (!el) return;
   const list = (workout && workout.exercises) || [];
-  if (!list.length) { el.style.display = 'none'; el.innerHTML = ''; return; }
+  const plan = (workout && workout.plan) || [];
+  // a loaded workout shows every exercise: done ones, the one open now, and what's still to do
+  const planMode = !!(workout && (workout.fromPlan || plan.length));
+  if (!list.length && !planMode) { el.style.display = 'none'; el.innerHTML = ''; return; }
   el.style.display = 'flex';
-  el.innerHTML = supersetRuns(list).map(r => {
+  const doneChip = r => {
     const exs = r.idx.map(i => list[i]);
     const names = exs.map(ex => ex.name).join(' + ');
     const sets = exs.reduce((n, ex) => n + ex.sets.length, 0);
     return `<button class="exd-chip" onclick="goToExercise(${r.idx[0]})" title="Go back to ${escapeAttr(names)}">` +
       (r.id ? '<span class="ss-mark">SS</span>' : '') +
       `<span class="n">${escapeHtml(names)}</span><span class="c">${sets}</span></button>`;
-  }).join('');
+  };
+  const runs = supersetRuns(list);
+  const at = workout.currentIdx != null ? workout.currentIdx : list.length;
+  const before = runs.filter(r => r.idx[0] < at).map(doneChip);
+  const after = runs.filter(r => r.idx[0] >= at).map(doneChip);
+  let cur = [];
+  if (planMode) {
+    const names = slotList().map(ex => ex.name).filter(Boolean).join(' + ') || 'New exercise';
+    cur = [`<span class="exd-chip on" aria-current="true">${isSuperset() ? '<span class="ss-mark">SS</span>' : ''}<span class="n">${escapeHtml(names)}</span></span>`];
+  }
+  const todo = [];
+  for (let i = 0; i < plan.length; ) {
+    const n = plannedRunAt(i);
+    const run = plan.slice(i, i + n);
+    const names = run.map(p => p.name).join(' + ');
+    todo.push(`<button class="exd-chip todo" onclick="goToPlanned(${run[0].po})" title="Go to ${escapeAttr(names)}">` +
+      (n > 1 ? '<span class="ss-mark">SS</span>' : '') + `<span class="n">${escapeHtml(names)}</span></button>`);
+    i += n;
+  }
+  if (!planMode) { el.innerHTML = [...before, ...after].join(''); return; }
+  // keep the loaded workout's order, so chips don't move as you jump around;
+  // exercises you added yourself go after the planned ones, in the order you did them
+  const minPo = exs => { const p = exs.map(ex => ex.po).filter(v => v != null); return p.length ? Math.min(...p) : 1e6; };
+  const items = [];
+  runs.forEach((r, i) => items.push({ key: minPo(r.idx.map(j => list[j])), seq: r.idx[0] < at ? i : i + 0.5, html: doneChip(r) }));
+  items.push({ key: minPo(slotList()), seq: runs.filter(r => r.idx[0] < at).length - 0.25, html: cur[0] });
+  let t = 0;
+  for (let i = 0; i < plan.length; ) { const n = plannedRunAt(i); items.push({ key: plan[i].po, seq: 1e6 + i, html: todo[t++] }); i += n; }
+  items.sort((a, b) => a.key - b.key || a.seq - b.seq);
+  el.innerHTML = items.map(x => x.html).join('');
 }
+// the full list is in the top row now, so the old "Next up" bar stays hidden
 function renderPlanNext() {
   const el = document.getElementById('plan-next');
   if (!el) return;
-  const left = (workout && workout.plan) ? workout.plan.length : 0;
-  if (!left) { el.style.display = 'none'; el.innerHTML = ''; return; }
-  el.style.display = 'flex';
-  el.innerHTML = `<span class="pn-t">Next up · ${escapeHtml(workout.plan.slice(0, nextPlannedRun()).map(p => p.name).join(' + '))}</span>` +
-    `<span class="pn-n">${left} left</span>` +
-    `<button class="pn-skip" onclick="skipPlanned()">Skip</button>`;
+  el.style.display = 'none'; el.innerHTML = '';
 }
 
 function discardActive() {
@@ -2589,7 +2654,7 @@ function blockOnUnnamedSets() {
 function commitCurrentIntoList(alreadyCaptured) {
   if (!alreadyCaptured) captureCurrent();
   const filed = slotList().filter(ex => ex.name && ex.sets.length)
-    .map(ex => ({ name: ex.name, notes: ex.notes, sets: ex.sets }));
+    .map(ex => Object.assign({ name: ex.name, notes: ex.notes, sets: ex.sets }, ex.po != null ? { po: ex.po } : {}));
   if (!filed.length) return false;
   if (filed.length > 1) {
     const id = workout.current.superset || newSupersetId();   // keep the id when re-filing an edited superset
@@ -2635,15 +2700,12 @@ function goToExercise(i) {
   if (!workout) return;
   const target = workout.exercises[i];
   if (!target) return;
-  if (editingKey) saveEditSet();
-  captureCurrent();
-  if (blockOnUnnamedSets()) return;        // switching away would overwrite the unfiled sets
-  commitCurrentIntoList(true);             // park whatever is open (may shift indices)
+  if (!parkCurrent()) return;              // file what's open (or return an untouched planned one); may shift indices
   const idx = workout.exercises.indexOf(target);   // re-find by identity, not index
   if (idx === -1) return;
   const [start, len] = supersetRange(workout.exercises, idx);
   const group = workout.exercises.splice(start, len);
-  const asSlot = ex => ({ name: ex.name, notes: ex.notes || '', sets: ex.sets, pending: newPending() });
+  const asSlot = ex => Object.assign({ name: ex.name, notes: ex.notes || '', sets: ex.sets, pending: newPending() }, ex.po != null ? { po: ex.po } : {});
   workout.currentIdx = start;
   workout.current = asSlot(group[0]);
   if (group.length > 1) {
@@ -2698,6 +2760,8 @@ function recordWorkout(force) {
   workout.editedAt = Date.now();   // newest copy wins when devices merge
   delete workout.plan;             // any unused planned exercises aren't part of the record
   delete workout.currentIdx;       // "went back to an earlier exercise" is a live-session concept only
+  delete workout.fromPlan;
+  workout.exercises.forEach(ex => { delete ex.po; });   // plan position only orders the live top row
 
   if (editingHistoryIdx !== null) {
     const hist = store.history;
