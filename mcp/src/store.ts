@@ -23,6 +23,9 @@ export async function readState(sb: SupabaseClient, userId: string): Promise<Gym
   if (error) throw new Error(`Could not read your workouts: ${error.message}`);
   const raw = (data?.data ?? {}) as Partial<GymState>;
   return {
+    // Keep every key we don't manage (saved templates, anything a newer app adds):
+    // writeState() pushes the whole blob back, so dropping one here would erase it.
+    ...raw,
     history: Array.isArray(raw.history) ? raw.history : [],
     deleted: Array.isArray(raw.deleted) ? raw.deleted : [],
     profile: raw.profile && typeof raw.profile === 'object' ? raw.profile : {}

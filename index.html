@@ -182,6 +182,27 @@
   .load-help summary { cursor: pointer; font-weight: 700; color: var(--dim); padding: 4px 0; }
   .load-help code { background: var(--surface); padding: 1px 5px; border-radius: 5px; font-size: 11px; color: var(--text); }
   .load-help > div { margin-top: 8px; }
+  /* saved workouts (templates Claude saved) */
+  .tpl-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 16px 0 8px; }
+  .tpl-head h3 { margin: 0; font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); }
+  .tpl-sync { font-size: 11px; font-weight: 600; color: var(--dimmer); }
+  .tpl-list { display: flex; flex-direction: column; gap: 8px; }
+  .tpl-empty { font-size: 12px; font-weight: 600; color: var(--dimmer); line-height: 1.5; padding: 4px 0; }
+  .tpl-row {
+    display: flex; align-items: center; gap: 8px; background: var(--deep); border: 1px solid var(--border);
+    border-radius: 12px; padding: 4px 4px 4px 12px; min-height: 56px; transition: all 0.15s ease;
+  }
+  .tpl-row.sel { border-color: var(--pink); background: var(--pink-soft); }
+  .tpl-main { flex: 1; min-width: 0; padding: 8px 0; cursor: pointer; background: none; border: 0; text-align: left; color: inherit; font: inherit; }
+  .tpl-name { font-size: 13.5px; font-weight: 800; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tpl-meta { margin-top: 3px; font-size: 11px; font-weight: 600; color: var(--dimmer); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tpl-del {
+    flex-shrink: 0; width: 44px; height: 44px; border-radius: 10px; background: none; border: 0;
+    color: var(--dimmer); font-size: 17px; cursor: pointer; display: flex; align-items: center; justify-content: center;
+  }
+  .tpl-del:active { background: var(--surface); color: var(--red); }
+  .tpl-or { margin: 16px 0 0; font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); }
+  .tpl-cmt { margin-top: 6px; font-size: 11.5px; font-weight: 600; color: rgba(255,255,255,.75); line-height: 1.5; }
   /* exercises already logged — tap to go back */
   .ex-done { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
   .exd-chip {
@@ -701,7 +722,7 @@
     <button class="start-btn" onclick="startWorkout()">
       <div class="t" id="start-title">Start workout</div>
     </button>
-    <button class="load-btn" onclick="openLoadWorkout()">📋 Load a workout plan</button>
+    <button class="load-btn" id="load-btn" onclick="openLoadWorkout()">📋 Load a workout</button>
     <div class="discard-link" id="home-discard" onclick="discardActive()" style="display:none;">Discard in-progress workout</div>
 
     <div class="deload-card">
@@ -977,12 +998,15 @@
     <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;">
       <div>
         <h2>Load a workout</h2>
-        <div class="modal-sub" style="margin-bottom:0;">Paste a plan and every exercise, weight, rep and finisher is pre-filled — then change anything as you lift.</div>
+        <div class="modal-sub" style="margin-bottom:0;">Pick a workout Claude saved for you, or paste a plan. Every exercise, weight, rep and note is pre-filled — then change anything as you lift.</div>
       </div>
       <div class="sheet-close" onclick="closeLoadWorkout()" title="Close" aria-label="Close">✕</div>
     </div>
-    <button class="btn-outline" style="margin:14px 0 10px;" onclick="copyClaudePrompt()">📋 Copy a prompt for Claude</button>
-    <textarea id="load-input" class="load-area" oninput="previewPlan()" placeholder='Paste JSON from Claude, or type:&#10;&#10;Bench Press: 135x10 warmup, 185x8, 185x6 drop&#10;Leg Press: 3 x 200 x 12'></textarea>
+    <div class="tpl-head"><h3>Saved workouts</h3><span class="tpl-sync" id="tpl-sync"></span></div>
+    <div class="tpl-list" id="tpl-list"></div>
+    <div class="tpl-or">Or paste a plan</div>
+    <button class="btn-outline" style="margin:10px 0 10px;" onclick="copyClaudePrompt()">📋 Copy a prompt for Claude</button>
+    <textarea id="load-input" class="load-area" oninput="onLoadInput()" placeholder='Paste JSON from Claude, or type:&#10;&#10;Bench Press: 135x10 warmup, 185x8, 185x6 drop&#10;Leg Press: 3 x 200 x 12'></textarea>
     <div id="load-msg" class="load-msg"></div>
     <details class="load-help">
       <summary>Accepted formats</summary>
@@ -1174,6 +1198,11 @@ const store = {
   set history(v) { localStorage.setItem('gymf.history', JSON.stringify(v)); },
   get active()   { return JSON.parse(localStorage.getItem('gymf.active') || 'null'); },
   set active(v)  { v === null ? localStorage.removeItem('gymf.active') : localStorage.setItem('gymf.active', JSON.stringify(v)); },
+  get templates() { try { const t = JSON.parse(localStorage.getItem('gymf.templates') || '[]'); return Array.isArray(t) ? t : []; } catch (e) { return []; } },
+  set templates(v) { localStorage.setItem('gymf.templates', JSON.stringify(v)); },
+  // top-level keys of the cloud record this build doesn't know, kept so a push never erases them
+  get cloudExtra() { try { return JSON.parse(localStorage.getItem('gymf.cloudExtra') || '{}') || {}; } catch (e) { return {}; } },
+  set cloudExtra(v) { localStorage.setItem('gymf.cloudExtra', JSON.stringify(v || {})); },
   get customGrips() { return JSON.parse(localStorage.getItem('gymf.customGrips') || '{}'); },
   set customGrips(v) { localStorage.setItem('gymf.customGrips', JSON.stringify(v)); },
 };
@@ -1329,7 +1358,14 @@ function toggleUnit() {
 }
 
 /* ================= home / start page ================= */
+function renderLoadBtn() {
+  const b = document.getElementById('load-btn');
+  if (!b) return;
+  const n = store.templates.length;
+  b.textContent = '📋 Load a workout' + (n ? ' · ' + n + ' saved' : '');
+}
 function renderHome() {
+  renderLoadBtn();
   syncUnitToggles();
   const now = new Date();
   document.getElementById('greet-day').textContent = now.toLocaleDateString('en-US', { weekday: 'long' });
@@ -2032,10 +2068,13 @@ function parsePlanInput(text) {
         for (let i = 0; i < n; i++) sets.push(planSet(raw.weight, raw.reps, raw));
       }
       if (!sets.length) sets.push(planSet(raw.weight, raw.reps, raw));
-      exercises.push({ name, notes: String(raw.notes || '').trim(), sets });
+      const ex = { name, notes: String(raw.notes || '').trim(), sets };
+      if (raw.superset != null && String(raw.superset).trim()) ex.superset = String(raw.superset).trim();
+      exercises.push(ex);
     }
     if (!exercises.length) return { ok: false, error: 'No exercises found.' };
-    return { ok: true, plan: { type, bodyParts, exercises } };
+    const comment = data && !Array.isArray(data) && typeof (data.workout || data).comment === 'string' ? (data.workout || data).comment.trim() : '';
+    return { ok: true, plan: { type, bodyParts, exercises, comment } };
   }
   // not JSON → shorthand
   const exercises = parsePlanText(raw);
@@ -2045,26 +2084,97 @@ function parsePlanInput(text) {
 }
 
 /* ---------- the loaded plan as a queue the log screen walks through ---------- */
+let selectedTemplateId = null;
 function openLoadWorkout() {
+  selectedTemplateId = null;
   document.getElementById('load-input').value = '';
   document.getElementById('load-msg').innerHTML = '';
+  renderTemplateList();
   document.getElementById('load-modal').classList.add('open');
+  // pull first, so a workout Claude saved a moment ago is already in the list
+  if (sb && sbUser) {
+    const st = document.getElementById('tpl-sync');
+    st.textContent = 'Checking for new workouts…';
+    cloudSync(false).finally(() => { st.textContent = ''; renderTemplateList(); });
+  }
 }
 function closeLoadWorkout() { document.getElementById('load-modal').classList.remove('open'); }
+function savedAgoLabel(ts) {
+  if (!ts) return '';
+  const d = new Date(ts);
+  return daysAgoLabel(d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'));
+}
+function renderTemplateList() {
+  const el = document.getElementById('tpl-list');
+  if (!el) return;
+  const list = sortTemplates(store.templates);
+  if (selectedTemplateId && !list.some(t => t.id === selectedTemplateId)) { selectedTemplateId = null; previewPlan(); }
+  if (!list.length) { el.innerHTML = '<div class="tpl-empty">Ask Claude to save a workout and it shows up here.</div>'; return; }
+  el.innerHTML = list.map(t => {
+    const n = (t.exercises || []).length;
+    const meta = [
+      (t.source === 'claude' ? 'From Claude' : 'Saved') + (t.createdAt ? ' ' + savedAgoLabel(t.createdAt) : ''),
+      n + ' exercise' + (n !== 1 ? 's' : ''),
+      (t.bodyParts || []).join(', ')
+    ].filter(Boolean).join(' · ');
+    const id = escapeAttr(t.id);
+    return `<div class="tpl-row${t.id === selectedTemplateId ? ' sel' : ''}" data-id="${id}">` +
+      `<button class="tpl-main" onclick="selectTemplate(this.parentNode.dataset.id)"><div class="tpl-name">${escapeHtml(t.name || 'Untitled workout')}</div><div class="tpl-meta">${escapeHtml(meta)}</div></button>` +
+      `<button class="tpl-del" onclick="askDeleteTemplate(this.parentNode.dataset.id)" aria-label="Delete ${escapeAttr(t.name || 'workout')}" title="Delete">🗑</button></div>`;
+  }).join('');
+}
+function findTemplate(id) { return store.templates.find(t => t.id === id) || null; }
+// a template is stored in the plan JSON shape, so it goes through the same parser as a paste
+function templatePlan(t) { return parsePlanInput(JSON.stringify(t)); }
+function selectTemplate(id) {
+  selectedTemplateId = selectedTemplateId === id ? null : id;
+  if (selectedTemplateId) document.getElementById('load-input').value = '';
+  renderTemplateList();
+  previewPlan();
+}
+function onLoadInput() {
+  if (selectedTemplateId && document.getElementById('load-input').value.trim()) { selectedTemplateId = null; renderTemplateList(); }
+  previewPlan();
+}
+function askDeleteTemplate(id) {
+  const t = findTemplate(id);
+  if (!t) return;
+  uiConfirm('Delete “' + (t.name || 'this workout') + '”? Workouts you already did from it stay in History.', 'Delete', () => {
+    store.templates = store.templates.filter(x => x.id !== id);
+    const s = store.settings;
+    s.deletedTemplates = s.deletedTemplates || [];
+    if (!s.deletedTemplates.includes(id)) s.deletedTemplates.push(id);
+    store.settings = s;
+    if (selectedTemplateId === id) selectedTemplateId = null;
+    renderTemplateList();
+    previewPlan();
+    syncPush();
+    toast('Saved workout deleted');
+  });
+}
+// whatever the sheet would load right now: the picked template, else the pasted text
+function currentLoadPlan() {
+  const t = selectedTemplateId && findTemplate(selectedTemplateId);
+  if (t) return templatePlan(t);
+  const txt = document.getElementById('load-input').value;
+  if (!txt.trim()) return { ok: false, error: store.templates.length ? 'Pick a saved workout or paste a plan.' : 'Paste a workout first.', empty: true };
+  return parsePlanInput(txt);
+}
 function previewPlan() {
   const el = document.getElementById('load-msg');
-  const txt = document.getElementById('load-input').value;
-  if (!txt.trim()) { el.innerHTML = ''; return; }
-  const r = parsePlanInput(txt);
+  const r = currentLoadPlan();
+  if (r.empty) { el.innerHTML = ''; return; }
   if (!r.ok) { el.innerHTML = `<span class="load-err">${escapeHtml(r.error)}</span>`; return; }
   const nEx = r.plan.exercises.length;
   const nSets = r.plan.exercises.reduce((n, ex) => n + ex.sets.length, 0);
   const meta = [r.plan.type, (r.plan.bodyParts || []).join(', ')].filter(Boolean).join(' · ');
+  const ssNo = supersetNumbers(r.plan.exercises);
   el.innerHTML = `<span class="load-ok">✓ ${nEx} exercise${nEx !== 1 ? 's' : ''}, ${nSets} set${nSets !== 1 ? 's' : ''}${meta ? ' — ' + escapeHtml(meta) : ''}</span>` +
-    `<div class="load-list">${r.plan.exercises.map(ex => `${escapeHtml(ex.name)} <span>${ex.sets.length}</span>`).join('<br>')}</div>`;
+    `<div class="load-list">${r.plan.exercises.map((ex, i) => `${ssNo[i] ? '<span>SS' + ssNo[i] + '</span> ' : ''}${escapeHtml(ex.name)} <span>${ex.sets.length}</span>`).join('<br>')}</div>` +
+    (r.plan.comment ? `<div class="tpl-cmt">💬 ${escapeHtml(r.plan.comment)}</div>` : '');
 }
 function loadPlanNow() {
-  const r = parsePlanInput(document.getElementById('load-input').value);
+  const r = currentLoadPlan();
   if (!r.ok) { toast(r.error); previewPlan(); return; }
   const go = () => { closeLoadWorkout(); applyPlan(r.plan); };
   const cur = store.active && store.active.current;
@@ -2077,9 +2187,12 @@ function applyPlan(plan) {
   workout = {
     dateISO: homeDateISO, startedAt: Date.now(), exercises: [],
     current: newCurrent(), bodyParts: plan.bodyParts || [],
-    plan: plan.exercises.map(ex => ({ name: ex.name, notes: ex.notes || '', sets: ex.sets.map(s => Object.assign({}, s)) }))
+    plan: plan.exercises.map(ex => Object.assign(
+      { name: ex.name, notes: ex.notes || '', sets: ex.sets.map(s => Object.assign({}, s)) },
+      ex.superset ? { superset: ex.superset } : {}))
   };
   if (plan.type) workout.type = plan.type;
+  if (plan.comment) workout.comment = plan.comment;
   loadNextPlanned();
   store.active = workout;
   openLogScreen();
@@ -2087,16 +2200,29 @@ function applyPlan(plan) {
   toast('Plan loaded — edit anything as you go');
 }
 // pull the next planned exercise into the log screen, sets pre-filled and fully editable
+// A run of planned exercises sharing a superset label comes in together as one superset card.
+function nextPlannedRun() {
+  const plan = (workout && workout.plan) || [];
+  if (!plan.length) return 0;
+  const id = plan[0].superset;
+  let n = 1;
+  while (id && n < plan.length && n < MAX_SLOTS && plan[n].superset === id) n++;
+  return n;
+}
 function loadNextPlanned() {
-  if (!workout || !workout.plan || !workout.plan.length) return false;
-  const p = workout.plan.shift();
-  workout.current = { name: p.name, notes: p.notes || '', sets: (p.sets || []).map(s => Object.assign({}, s)), pending: newPending() };
+  const n = nextPlannedRun();
+  if (!n) return false;
+  const slot = p => ({ name: p.name, notes: p.notes || '', sets: (p.sets || []).map(s => Object.assign({}, s)), pending: newPending() });
+  const run = workout.plan.splice(0, n).map(slot);
+  workout.current = run[0];
+  if (run.length > 1) workout.current.partners = run.slice(1);
   return true;
 }
 function skipPlanned() {
-  if (!workout || !workout.plan || !workout.plan.length) return;
-  const next = workout.plan[0].name;
-  workout.plan.shift();
+  const n = nextPlannedRun();
+  if (!n) return;
+  const next = workout.plan.slice(0, n).map(p => p.name).join(' + ');
+  workout.plan.splice(0, n);
   persistDraft();
   renderPlanNext();
   toast('Skipped ' + next);
@@ -2123,7 +2249,7 @@ function renderPlanNext() {
   const left = (workout && workout.plan) ? workout.plan.length : 0;
   if (!left) { el.style.display = 'none'; el.innerHTML = ''; return; }
   el.style.display = 'flex';
-  el.innerHTML = `<span class="pn-t">Next up · ${escapeHtml(workout.plan[0].name)}</span>` +
+  el.innerHTML = `<span class="pn-t">Next up · ${escapeHtml(workout.plan.slice(0, nextPlannedRun()).map(p => p.name).join(' + '))}</span>` +
     `<span class="pn-n">${left} left</span>` +
     `<button class="pn-skip" onclick="skipPlanned()">Skip</button>`;
 }
@@ -3563,7 +3689,31 @@ function mergeRemote(remote) {
     s.profileUpdatedAt = p.profileUpdatedAt;
   }
   store.settings = s;
+  mergeTemplates(remote);
+  // keep any key a newer build or the connector added, so our next push carries it through
+  const KNOWN = ['history', 'deleted', 'profile', 'templates', 'deletedTemplates'];
+  const extra = {};
+  Object.keys(remote).forEach(k => { if (!KNOWN.includes(k)) extra[k] = remote[k]; });
+  store.cloudExtra = extra;
 }
+
+/* ---------- saved workout templates (Claude saves them through the connector) ---------- */
+// Same rules as workouts: merge by id, newest editedAt wins, a deleted id stays deleted.
+const TEMPLATE_CAP = 50;
+function mergeTemplates(remote) {
+  const s = store.settings;
+  const del = new Set([...(s.deletedTemplates || []), ...(Array.isArray(remote.deletedTemplates) ? remote.deletedTemplates : [])]);
+  const remoteT = Array.isArray(remote.templates) ? remote.templates : [];
+  const pick = {};
+  [...remoteT, ...store.templates].forEach(t => {
+    if (!t || !t.id || del.has(t.id)) return;
+    if (!pick[t.id] || (t.editedAt || 0) > (pick[t.id].editedAt || 0)) pick[t.id] = t;
+  });
+  store.templates = sortTemplates(Object.values(pick)).slice(0, TEMPLATE_CAP);
+  s.deletedTemplates = [...del].slice(-200);
+  store.settings = s;
+}
+function sortTemplates(list) { return list.slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)); }
 
 function askDeleteWorkout(idx) {
   const w = store.history[idx];
@@ -3596,8 +3746,12 @@ async function pushState() {
   const payload = {
     history: store.history,
     deleted: s.deletedWorkouts || [],
-    profile: { name: s.name || '', height: s.height || '', bodyweight: s.bodyweight || '', unit: s.unit || 'lbs', maxLifts: s.maxLifts || [], bodyweightLog: s.bodyweightLog || [], deloadResetISO: s.deloadResetISO || null, brands: s.brands || [], profileUpdatedAt: s.profileUpdatedAt || 0 }
+    profile: { name: s.name || '', height: s.height || '', bodyweight: s.bodyweight || '', unit: s.unit || 'lbs', maxLifts: s.maxLifts || [], bodyweightLog: s.bodyweightLog || [], deloadResetISO: s.deloadResetISO || null, brands: s.brands || [], profileUpdatedAt: s.profileUpdatedAt || 0 },
+    templates: store.templates,
+    deletedTemplates: s.deletedTemplates || []
   };
+  const extra = store.cloudExtra;
+  Object.keys(extra).forEach(k => { if (!(k in payload)) payload[k] = extra[k]; });
   try {
     const { error } = await sb.from('gym_state').upsert({ user_id: sbUser.id, data: payload, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
     if (error) throw error;

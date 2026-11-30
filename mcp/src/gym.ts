@@ -76,6 +76,11 @@ export interface GymState {
   history: Workout[];
   deleted: string[];
   profile: Profile;
+  /** Saved workout templates and their delete tombstones; passed through untouched until the template tools land. */
+  templates?: unknown[];
+  deletedTemplates?: string[];
+  /** Any other key the app stores; carried through so a write never erases it. */
+  [key: string]: unknown;
 }
 
 export const EMPTY_STATE: GymState = { history: [], deleted: [], profile: {} };

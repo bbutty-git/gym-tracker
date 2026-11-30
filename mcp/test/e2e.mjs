@@ -26,7 +26,12 @@ const SEED = {
         { reps: '5', weight: '185', type: 'working', max: false, extra: null }] }] }
   ],
   deleted: [],
-  profile: { unit: 'lbs', profileUpdatedAt: 1 }
+  profile: { unit: 'lbs', profileUpdatedAt: 1 },
+  // written by the app; the connector must carry these through every write untouched
+  templates: [{ id: 'tpl_1', name: 'Push day', createdAt: 5, editedAt: 5, source: 'claude',
+    exercises: [{ name: 'Bench Press', notes: 'Pause on chest', sets: [{ weight: '185', reps: '8' }] }] }],
+  deletedTemplates: ['tpl_0'],
+  futureKey: { kept: true }
 };
 
 const fake = await startFakeSupabase(SEED);
@@ -218,6 +223,10 @@ const logged = await call('log_workout', {
 ok('log_workout writes the workout', logged.includes('Barbell Row') && logged.includes('185lbs x 8'), logged);
 
 const afterLog = fake.current();
+ok('log_workout keeps saved templates and their tombstones',
+  afterLog.templates?.[0]?.id === 'tpl_1' && afterLog.templates[0].exercises[0].notes === 'Pause on chest' &&
+  afterLog.deletedTemplates?.[0] === 'tpl_0', JSON.stringify({ t: afterLog.templates, d: afterLog.deletedTemplates }));
+ok('log_workout keeps keys it does not know', afterLog.futureKey?.kept === true, JSON.stringify(afterLog.futureKey));
 const added = afterLog.history.find((w) => w.dateISO === '2026-08-22');
 ok('logged workout reaches the database', !!added);
 ok('logged workout has editedAt set so the app merge keeps it', !!added && added.editedAt > 0);
