@@ -188,9 +188,15 @@
   }
   .tpl-del:active { background: var(--surface); color: var(--red); }
   /* exercises already logged — tap to go back */
-  .ex-done { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+  /* one row you swipe through, not a stack */
+  .ex-done {
+    display: flex; flex-wrap: nowrap; gap: 6px; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch; scroll-snap-type: x proximity; scrollbar-width: none; padding-bottom: 2px;
+  }
+  .ex-done::-webkit-scrollbar { display: none; }
   .exd-chip {
-    display: inline-flex; align-items: center; gap: 5px; max-width: 100%; min-width: 0; height: 32px;
+    display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; max-width: 72%; min-width: 0; height: 36px;
+    scroll-snap-align: start; touch-action: manipulation;
     background: var(--deep); border: 1px solid var(--border); border-radius: 99px; padding: 0 11px;
     font: 700 11.5px Montserrat, sans-serif; color: rgba(255,255,255,.75); cursor: pointer; white-space: nowrap;
   }
@@ -1884,7 +1890,12 @@ function removePartner(k) {
   uiConfirm(`Remove ${ex.name ? '“' + ex.name + '”' : 'this exercise'}${n ? ' and its ' + n + (n === 1 ? ' set' : ' sets') : ''} from the superset?`, 'Remove', drop);
 }
 // "EXERCISE 3" counts a superset as one step
+let planPos = null;   // {i, n} of the open card in a loaded workout's row, set by renderDoneExercises
 function renderSupersetCount() {
+  if (planPos) {
+    document.getElementById('ex-count').textContent = (isSuperset() ? 'SUPERSET ' : 'EXERCISE ') + planPos.i + ' OF ' + planPos.n;
+    return;
+  }
   const back = workout.currentIdx != null;
   const before = back ? workout.exercises.slice(0, workout.currentIdx) : workout.exercises;
   const n = supersetRuns(before).length + 1;
@@ -2203,6 +2214,7 @@ function renderDoneExercises() {
     slotList().forEach(ex => { if (ex.po == null) ex.po = 0; });   // the open one came first
     if (store.active) store.active = workout;
   }
+  planPos = null;
   if (!list.length && !planMode) { el.style.display = 'none'; el.innerHTML = ''; return; }
   el.style.display = 'flex';
   const doneChip = r => {
@@ -2242,6 +2254,11 @@ function renderDoneExercises() {
   for (let i = 0; i < plan.length; ) { const n = plannedRunAt(i); items.push({ key: plan[i].po, seq: 1e6 + i, html: todo[t++] }); i += n; }
   items.sort((a, b) => a.key - b.key || a.seq - b.seq);
   el.innerHTML = items.map(x => x.html).join('');
+  planPos = { i: items.findIndex(x => x.html === cur[0]) + 1, n: items.length };
+  renderSupersetCount();
+  // keep the open one in view as you move through the row
+  const on = el.querySelector('.exd-chip.on');
+  if (on) el.scrollLeft = Math.max(0, on.offsetLeft - el.offsetLeft - (el.clientWidth - on.offsetWidth) / 2);
 }
 // the full list is in the top row now, so the old "Next up" bar stays hidden
 function renderPlanNext() {
