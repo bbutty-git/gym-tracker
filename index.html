@@ -166,34 +166,20 @@
     min-height: 48px; display: flex; align-items: center; justify-content: center; transition: all 0.15s ease;
   }
   .load-btn:active { background: var(--pink-soft); }
-  .load-area {
-    width: 100%; min-height: 132px; resize: vertical; background: var(--deep);
-    border: 1px solid var(--border); border-radius: 12px; padding: 12px;
-    font: 500 12.5px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--text);
-    outline: none; line-height: 1.5;
-  }
-  .load-area:focus { border-color: var(--pink); }
-  .load-msg { margin-top: 9px; font-size: 12px; font-weight: 600; line-height: 1.5; min-height: 16px; }
-  .load-ok { color: var(--green); }
-  .load-err { color: var(--amber); }
-  .load-list { margin-top: 7px; font-size: 11.5px; font-weight: 600; color: var(--dimmer); line-height: 1.7; }
-  .load-list span { color: var(--pink); }
-  .load-help { margin-top: 12px; font-size: 11.5px; color: var(--dimmer); line-height: 1.65; }
-  .load-help summary { cursor: pointer; font-weight: 700; color: var(--dim); padding: 4px 0; }
-  .load-help code { background: var(--surface); padding: 1px 5px; border-radius: 5px; font-size: 11px; color: var(--text); }
-  .load-help > div { margin-top: 8px; }
   /* saved workouts (templates Claude saved) */
-  .tpl-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 16px 0 8px; }
-  .tpl-head h3 { margin: 0; font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); }
-  .tpl-sync { font-size: 11px; font-weight: 600; color: var(--dimmer); }
+  .tpl-sync { font-size: 11px; font-weight: 600; color: var(--dimmer); min-height: 14px; margin: 10px 0 6px; }
   .tpl-list { display: flex; flex-direction: column; gap: 8px; }
   .tpl-empty { font-size: 12px; font-weight: 600; color: var(--dimmer); line-height: 1.5; padding: 4px 0; }
   .tpl-row {
     display: flex; align-items: center; gap: 8px; background: var(--deep); border: 1px solid var(--border);
     border-radius: 12px; padding: 4px 4px 4px 12px; min-height: 56px; transition: all 0.15s ease;
   }
-  .tpl-row.sel { border-color: var(--pink); background: var(--pink-soft); }
-  .tpl-main { flex: 1; min-width: 0; padding: 8px 0; cursor: pointer; background: none; border: 0; text-align: left; color: inherit; font: inherit; }
+  .tpl-main { flex: 1; min-width: 0; padding: 8px 0; }
+  .tpl-load {
+    flex-shrink: 0; height: 40px; padding: 0 18px; border-radius: 10px; border: 0; cursor: pointer;
+    background: var(--pink); color: #fff; font: 800 13px Montserrat, sans-serif;
+  }
+  .tpl-load:active { opacity: .8; }
   .tpl-name { font-size: 13.5px; font-weight: 800; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tpl-meta { margin-top: 3px; font-size: 11px; font-weight: 600; color: var(--dimmer); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tpl-del {
@@ -201,8 +187,6 @@
     color: var(--dimmer); font-size: 17px; cursor: pointer; display: flex; align-items: center; justify-content: center;
   }
   .tpl-del:active { background: var(--surface); color: var(--red); }
-  .tpl-or { margin: 16px 0 0; font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); }
-  .tpl-cmt { margin-top: 6px; font-size: 11.5px; font-weight: 600; color: rgba(255,255,255,.75); line-height: 1.5; }
   /* exercises already logged — tap to go back */
   .ex-done { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
   .exd-chip {
@@ -998,28 +982,11 @@
     <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;">
       <div>
         <h2>Load a workout</h2>
-        <div class="modal-sub" style="margin-bottom:0;">Pick a workout Claude saved for you, or paste a plan. Every exercise, weight, rep and note is pre-filled — then change anything as you lift.</div>
       </div>
       <div class="sheet-close" onclick="closeLoadWorkout()" title="Close" aria-label="Close">✕</div>
     </div>
-    <div class="tpl-head"><h3>Saved workouts</h3><span class="tpl-sync" id="tpl-sync"></span></div>
+    <div class="tpl-sync" id="tpl-sync"></div>
     <div class="tpl-list" id="tpl-list"></div>
-    <div class="tpl-or">Or paste a plan</div>
-    <button class="btn-outline" style="margin:10px 0 10px;" onclick="copyClaudePrompt()">📋 Copy a prompt for Claude</button>
-    <textarea id="load-input" class="load-area" oninput="onLoadInput()" placeholder='Paste JSON from Claude, or type:&#10;&#10;Bench Press: 135x10 warmup, 185x8, 185x6 drop&#10;Leg Press: 3 x 200 x 12'></textarea>
-    <div id="load-msg" class="load-msg"></div>
-    <details class="load-help">
-      <summary>Accepted formats</summary>
-      <div>
-        <b>JSON</b> — what the Claude prompt returns (fenced code blocks are fine).<br><br>
-        <b>Shorthand</b> — one exercise per block:<br>
-        <code>Bench Press</code><br><code>135 x 10 warmup</code><br><code>185 x 8</code><br><code>185 x 6 drop</code><br><br>
-        Or inline: <code>Bench Press: 185x8, 185x8</code><br>
-        Repeat sets: <code>Leg Press: 3 x 200 x 12</code> (3 sets of 200×12)<br>
-        Tags: <code>warmup</code>, <code>max</code>, <code>drop</code>, <code>rest-pause</code>, <code>half</code>, <code>assisted</code>
-      </div>
-    </details>
-    <button class="btn-primary" style="margin-top:14px;" onclick="loadPlanNow()">Load workout</button>
   </div>
 </div>
 
@@ -2084,11 +2051,7 @@ function parsePlanInput(text) {
 }
 
 /* ---------- the loaded plan as a queue the log screen walks through ---------- */
-let selectedTemplateId = null;
 function openLoadWorkout() {
-  selectedTemplateId = null;
-  document.getElementById('load-input').value = '';
-  document.getElementById('load-msg').innerHTML = '';
   renderTemplateList();
   document.getElementById('load-modal').classList.add('open');
   // pull first, so a workout Claude saved a moment ago is already in the list
@@ -2099,43 +2062,24 @@ function openLoadWorkout() {
   }
 }
 function closeLoadWorkout() { document.getElementById('load-modal').classList.remove('open'); }
-function savedAgoLabel(ts) {
-  if (!ts) return '';
-  const d = new Date(ts);
-  return daysAgoLabel(d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'));
-}
+// one row per saved workout: name, a Load button, and delete
 function renderTemplateList() {
   const el = document.getElementById('tpl-list');
   if (!el) return;
   const list = sortTemplates(store.templates);
-  if (selectedTemplateId && !list.some(t => t.id === selectedTemplateId)) { selectedTemplateId = null; previewPlan(); }
-  if (!list.length) { el.innerHTML = '<div class="tpl-empty">Ask Claude to save a workout and it shows up here.</div>'; return; }
+  if (!list.length) { el.innerHTML = '<div class="tpl-empty">No saved workouts yet. Ask Claude to save one and it shows up here.</div>'; return; }
   el.innerHTML = list.map(t => {
     const n = (t.exercises || []).length;
-    const meta = [
-      (t.source === 'claude' ? 'From Claude' : 'Saved') + (t.createdAt ? ' ' + savedAgoLabel(t.createdAt) : ''),
-      n + ' exercise' + (n !== 1 ? 's' : ''),
-      (t.bodyParts || []).join(', ')
-    ].filter(Boolean).join(' · ');
-    const id = escapeAttr(t.id);
-    return `<div class="tpl-row${t.id === selectedTemplateId ? ' sel' : ''}" data-id="${id}">` +
-      `<button class="tpl-main" onclick="selectTemplate(this.parentNode.dataset.id)"><div class="tpl-name">${escapeHtml(t.name || 'Untitled workout')}</div><div class="tpl-meta">${escapeHtml(meta)}</div></button>` +
+    const meta = [n + ' exercise' + (n !== 1 ? 's' : ''), (t.bodyParts || []).join(', ')].filter(Boolean).join(' · ');
+    return `<div class="tpl-row" data-id="${escapeAttr(t.id)}">` +
+      `<div class="tpl-main"><div class="tpl-name">${escapeHtml(t.name || 'Untitled workout')}</div><div class="tpl-meta">${escapeHtml(meta)}</div></div>` +
+      `<button class="tpl-load" onclick="loadTemplate(this.parentNode.dataset.id)">Load</button>` +
       `<button class="tpl-del" onclick="askDeleteTemplate(this.parentNode.dataset.id)" aria-label="Delete ${escapeAttr(t.name || 'workout')}" title="Delete">🗑</button></div>`;
   }).join('');
 }
 function findTemplate(id) { return store.templates.find(t => t.id === id) || null; }
-// a template is stored in the plan JSON shape, so it goes through the same parser as a paste
+// a template is stored in the plan JSON shape, so it goes through the plan parser
 function templatePlan(t) { return parsePlanInput(JSON.stringify(t)); }
-function selectTemplate(id) {
-  selectedTemplateId = selectedTemplateId === id ? null : id;
-  if (selectedTemplateId) document.getElementById('load-input').value = '';
-  renderTemplateList();
-  previewPlan();
-}
-function onLoadInput() {
-  if (selectedTemplateId && document.getElementById('load-input').value.trim()) { selectedTemplateId = null; renderTemplateList(); }
-  previewPlan();
-}
 function askDeleteTemplate(id) {
   const t = findTemplate(id);
   if (!t) return;
@@ -2145,42 +2089,22 @@ function askDeleteTemplate(id) {
     s.deletedTemplates = s.deletedTemplates || [];
     if (!s.deletedTemplates.includes(id)) s.deletedTemplates.push(id);
     store.settings = s;
-    if (selectedTemplateId === id) selectedTemplateId = null;
     renderTemplateList();
-    previewPlan();
+    renderLoadBtn();
     syncPush();
     toast('Saved workout deleted');
   });
 }
-// whatever the sheet would load right now: the picked template, else the pasted text
-function currentLoadPlan() {
-  const t = selectedTemplateId && findTemplate(selectedTemplateId);
-  if (t) return templatePlan(t);
-  const txt = document.getElementById('load-input').value;
-  if (!txt.trim()) return { ok: false, error: store.templates.length ? 'Pick a saved workout or paste a plan.' : 'Paste a workout first.', empty: true };
-  return parsePlanInput(txt);
-}
-function previewPlan() {
-  const el = document.getElementById('load-msg');
-  const r = currentLoadPlan();
-  if (r.empty) { el.innerHTML = ''; return; }
-  if (!r.ok) { el.innerHTML = `<span class="load-err">${escapeHtml(r.error)}</span>`; return; }
-  const nEx = r.plan.exercises.length;
-  const nSets = r.plan.exercises.reduce((n, ex) => n + ex.sets.length, 0);
-  const meta = [r.plan.type, (r.plan.bodyParts || []).join(', ')].filter(Boolean).join(' · ');
-  const ssNo = supersetNumbers(r.plan.exercises);
-  el.innerHTML = `<span class="load-ok">✓ ${nEx} exercise${nEx !== 1 ? 's' : ''}, ${nSets} set${nSets !== 1 ? 's' : ''}${meta ? ' — ' + escapeHtml(meta) : ''}</span>` +
-    `<div class="load-list">${r.plan.exercises.map((ex, i) => `${ssNo[i] ? '<span>SS' + ssNo[i] + '</span> ' : ''}${escapeHtml(ex.name)} <span>${ex.sets.length}</span>`).join('<br>')}</div>` +
-    (r.plan.comment ? `<div class="tpl-cmt">💬 ${escapeHtml(r.plan.comment)}</div>` : '');
-}
-function loadPlanNow() {
-  const r = currentLoadPlan();
-  if (!r.ok) { toast(r.error); previewPlan(); return; }
+function loadTemplate(id) {
+  const t = findTemplate(id);
+  if (!t) return;
+  const r = templatePlan(t);
+  if (!r.ok) { toast('Couldn’t load “' + (t.name || 'workout') + '”: ' + r.error); return; }
   const go = () => { closeLoadWorkout(); applyPlan(r.plan); };
   const cur = store.active && store.active.current;
   const curHasSets = cur && [cur, ...(cur.partners || [])].some(ex => ex.sets && ex.sets.length);
   if (store.active && store.active.exercises && (store.active.exercises.length || curHasSets)) {
-    uiConfirm('Replace the in-progress workout with this plan?', 'Replace', go);
+    uiConfirm('Replace the in-progress workout with “' + (t.name || 'this workout') + '”?', 'Replace', go);
   } else go();
 }
 function applyPlan(plan) {
@@ -2197,7 +2121,7 @@ function applyPlan(plan) {
   store.active = workout;
   openLogScreen();
   renderRecoNote();
-  toast('Plan loaded — edit anything as you go');
+  toast('Workout loaded — edit anything as you go');
 }
 // pull the next planned exercise into the log screen, sets pre-filled and fully editable
 // A run of planned exercises sharing a superset label comes in together as one superset card.
@@ -2252,37 +2176,6 @@ function renderPlanNext() {
   el.innerHTML = `<span class="pn-t">Next up · ${escapeHtml(workout.plan.slice(0, nextPlannedRun()).map(p => p.name).join(' + '))}</span>` +
     `<span class="pn-n">${left} left</span>` +
     `<button class="pn-skip" onclick="skipPlanned()">Skip</button>`;
-}
-// a prompt the user can paste into Claude to get a plan back in the right shape
-function copyClaudePrompt() {
-  const known = knownExerciseNames();
-  const names = [...new Set([...(known.recent || []), ...(known.preset || [])])].slice(0, 60);
-  const p = `Give me a workout as JSON ONLY — no markdown fences, no commentary — in exactly this shape:
-
-{
-  "type": "Hypertrophy",
-  "bodyParts": ["Chest", "Triceps"],
-  "exercises": [
-    {"name": "Bench Press", "notes": "", "sets": [
-      {"weight": 135, "reps": 10, "warmup": true},
-      {"weight": 185, "reps": 8},
-      {"weight": 185, "reps": 6, "finisher": "drop"}
-    ]}
-  ]
-}
-
-Rules:
-- "type" is one of: ${WORKOUT_TYPES.join(', ')}
-- "bodyParts" from: ${BODY_PARTS.join(', ')}
-- every set needs "weight" (number, ${unit()}) and "reps" (number); use 0 weight for bodyweight
-- optional per set: "warmup": true, "max": true, "finisher": one of "drop", "restpause", "half", "assisted"
-- prefer these exercise names where they fit, so it matches my history:
-${names.join(', ')}
-
-The workout I want: `;
-  navigator.clipboard.writeText(p)
-    .then(() => toast('Prompt copied — paste it into Claude ✓'))
-    .catch(() => toast('Copy failed'));
 }
 
 function discardActive() {
