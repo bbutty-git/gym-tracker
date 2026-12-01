@@ -392,6 +392,31 @@
   .set-tag.tempo { color: #E67C73; background: rgba(230,124,115,.1); border-color: rgba(230,124,115,.3); }
   .set-tag.grip { color: #FFC107; background: rgba(255,193,7,.1); border-color: rgba(255,193,7,.3); }
   .set-tag.brand { color: #64C896; background: rgba(100,200,150,.1); border-color: rgba(100,200,150,.3); }
+  .set-tag.rir { color: var(--pink); background: var(--pink-soft); border-color: var(--pink-line); }
+  .set-tag.rest { color: var(--dim); background: rgba(255,255,255,.05); border-color: rgba(255,255,255,.14); }
+  .chip.rir-on { background: var(--pink-soft); border-color: var(--pink-line); color: var(--pink); }
+  /* "reps left in the tank?" — asked on the set you just logged, one tap, never blocks */
+  .rir-ask { display: flex; align-items: center; gap: 6px; padding: 2px 6px 6px 32px; flex-wrap: wrap; }
+  .rir-ask .rq { flex-basis: 100%; font-size: 11.5px; font-weight: 700; color: var(--dim); }
+  .rir-ask button {
+    flex: 1 1 0; min-width: 0; height: 36px; padding: 0 8px; border-radius: 9px; border: 1px solid var(--pink-line);
+    background: var(--pink-soft); color: var(--pink); font: 800 13px Montserrat, sans-serif; cursor: pointer;
+  }
+  .rir-ask button:active { background: var(--pink); color: #fff; }
+  .rir-ask button.skip { flex: 0 0 auto; border: none; background: none; color: var(--dimmer); font-weight: 700; font-size: 12px; }
+  /* rest timer: counts up from the last logged set, optional target that buzzes */
+  .rest-bar {
+    display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px;
+    background: var(--deep); border: 1px solid rgba(255,255,255,.1); font-weight: 700; font-size: 14px;
+  }
+  .rest-bar[hidden] { display: none; }
+  .rest-bar .rt { font-variant-numeric: tabular-nums; font-size: 17px; font-weight: 800; }
+  .rest-bar .rl { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
+  .rest-bar.go { border-color: rgba(100,200,150,.5); background: rgba(100,200,150,.1); }
+  .rest-bar.go .rt, .rest-bar.go .rl { color: #64C896; }
+  .rest-bar .chip { margin-left: auto; }
+  .lift-lock-rest { font-size: 40px; font-weight: 800; font-variant-numeric: tabular-nums; min-height: 0; }
+  .lift-lock-rest.go { color: #64C896; }
   .set-row .top input {
     flex: 1 1 0; width: 0; min-width: 0; height: 44px; padding: 0 6px; text-align: center;
     background: var(--inset); border: 1px solid rgba(255,255,255,.1); border-radius: 10px;
@@ -793,6 +818,8 @@
       </div>
       <div class="ex-done" id="ex-done" style="display:none;"></div>
       <div class="plan-next" id="plan-next" style="display:none;"></div>
+      <div class="rest-bar" id="rest-bar" hidden><span class="rl" id="rest-label">Rest</span><span class="rt" id="rest-time">0:00</span>
+        <button class="chip" id="rest-target" onclick="openRestMenu(event)"></button></div>
       <!-- slot 0 is the exercise being logged; superset partners (slots 1+) render into #ss-partners -->
       <div class="ss-head" id="ss-head-0" hidden><span class="ss-letter">A</span><span class="ss-title">Superset</span></div>
       <div class="ex-name-wrap">
@@ -1088,6 +1115,7 @@
     <div class="lift-lock-icon">🔒</div>
     <div class="lift-lock-title">Screen locked</div>
     <div class="lift-lock-ex" id="lift-lock-ex"></div>
+    <div class="lift-lock-rest" id="lift-lock-rest"></div>
     <div class="lift-lock-sub">Buttons are disabled and the screen won't sleep. Safe to pocket.</div>
     <button class="lift-unlock" id="lift-unlock" onclick="unlockTap(event)">
       <span class="lift-unlock-label">Double-tap to unlock</span>
@@ -1232,6 +1260,22 @@ function consolidateBrandNames(w, brands) {
 
 let recoveredSets = 0;   // rescued on load, reported once the first screen is up
 // migrate legacy units + set shapes
+// The app writes bodyweight entries as {date, value}. Older connector builds wrote
+// {dateISO, weight}; fold those into the app's shape, one entry per day, oldest first.
+// Returns true when anything changed.
+function normBwLog(s) {
+  const log = Array.isArray(s.bodyweightLog) ? s.bodyweightLog : [];
+  const byDay = new Map();
+  log.forEach(e => {
+    if (!e) return;
+    const date = e.date || e.dateISO, value = e.value != null ? e.value : e.weight;
+    if (date && value != null && String(value).trim() !== '') byDay.set(date, { date, value: String(value) });
+  });
+  const out = [...byDay.values()].sort((a, b) => a.date.localeCompare(b.date));
+  if (JSON.stringify(out) === JSON.stringify(log)) return false;
+  s.bodyweightLog = out;
+  return true;
+}
 (function migrate() {
   const s = store.settings;
   let dirty = false;
@@ -1240,6 +1284,7 @@ let recoveredSets = 0;   // rescued on load, reported once the first screen is u
   if (!s.maxLifts) { s.maxLifts = []; dirty = true; }
   if (!s.brands) { s.brands = ['Hammer Strength', 'Cybex', 'Life Fitness']; dirty = true; }
   if (!s.bodyweightLog) { s.bodyweightLog = []; dirty = true; }
+  if (normBwLog(s)) dirty = true;
   if (dirty) store.settings = s;
 
   function normSet(x) {
@@ -1291,6 +1336,7 @@ function showScreen(name) {
   if (name === 'home') renderHome();
   if (name === 'settings') renderSettings();
   if (name === 'history') renderHistory();
+  renderRest();
 }
 function goHome() { showScreen('home'); }
 
@@ -1755,8 +1801,17 @@ function startWorkout() {
 }
 function newCurrent() { return { name: '', notes: '', sets: [], pending: newPending() }; }
 function newPending() { return { type: 'working', max: false, extra: null, grip: null, brand: null, tempo: null }; }
+// Every new set is stamped with when it was logged (at, ms) and the rest before it
+// (rest, seconds since the previous set logged anywhere in this workout). A gap over
+// REST_MAX_SEC isn't rest — you stopped, or logged it afterwards — so it's left null.
+const REST_MAX_SEC = 15 * 60;
 function setFromPending(reps, weight, p) {
-  return { reps, weight, type: p.type, max: p.max, extra: p.extra, grip: p.grip || null, tempo: p.tempo || null, brand: p.brand || null };
+  const now = Date.now();
+  const last = workout && workout.lastSetAt;
+  const gap = last ? Math.round((now - last) / 1000) : null;
+  if (workout && editingHistoryIdx === null) { workout.lastSetAt = now; restAlerted = false; setTimeout(renderRest, 0); }
+  return { reps, weight, type: p.type, max: p.max, extra: p.extra, grip: p.grip || null, tempo: p.tempo || null, brand: p.brand || null,
+    rir: null, at: now, rest: gap != null && gap > 0 && gap <= REST_MAX_SEC ? gap : null };
 }
 
 /* ================= supersets ================= */
@@ -2446,7 +2501,28 @@ function chipButtons(s, ref) {
   ];
   if (exName && isMachineExercise(exName)) chips.push(attrChip(ref, 'brand', 'Machine', s.brand || '—', s.brand ? 'brand-on' : ''));
   if (gripsForExercise(exName)) chips.push(attrChip(ref, 'grip', 'Grip', gripLabel(s, exName) || '—', s.grip ? 'grip-on' : ''));
+  if (!isPendingKey(ref)) chips.push(attrChip(ref, 'rir', 'RIR', rirLabel(s.rir) || '—', rirLabel(s.rir) ? 'rir-on' : ''));
   return chips.join('');
+}
+function isPendingKey(ref) { return ref === 'pending' || /^q\d+$/.test(ref); }
+/* ---------- RIR: reps in reserve, 0 = nothing left ---------- */
+const RIR_OPTS = [0, 1, 2, 3, 4];   // 4 means "4 or more"
+function rirLabel(v) { return v == null || v === '' || isNaN(v) ? '' : (+v >= 4 ? '4+' : String(+v)); }
+function rirOptionLabel(v) { return v === 0 ? '0 · failure' : v === 4 ? '4+ · easy' : v + ' left'; }
+function fmtRest(sec) { sec = Math.max(0, Math.round(sec)); return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'); }
+// the inline question under the set you just logged
+function rirAskHtml(key) {
+  return `<div class="rir-ask" onclick="event.stopPropagation()"><span class="rq">Reps left in the tank?</span>` +
+    RIR_OPTS.map(v => `<button onclick="answerRir('${key}', ${v})">${rirLabel(v)}</button>`).join('') +
+    `<button class="skip" onclick="answerRir('${key}', null)">Skip</button></div>`;
+}
+function answerRir(key, v) {
+  const ctx = setCtx(key);
+  if (ctx && ctx.set) ctx.set.rir = v;
+  const m = /^s(\d+)_/.exec(key), ex = slotEx(m ? +m[1] : 0);
+  if (ex) delete ex.rirAsk;
+  persistDraft();
+  renderSetRows();
 }
 // read-only badges for whatever is set on a logged set (nothing shown for defaults)
 function setTagsHtml(s, exName) {
@@ -2455,6 +2531,8 @@ function setTagsHtml(s, exName) {
   if (TEMPOS[s.tempo]) t.push(`<span class="set-tag tempo">${escapeHtml(TEMPOS[s.tempo])}</span>`);
   if (s.brand) t.push(`<span class="set-tag brand">${escapeHtml(s.brand)}</span>`);
   if (s.grip) t.push(`<span class="set-tag grip">${escapeHtml(gripLabel(s, exName))}</span>`);
+  if (rirLabel(s.rir)) t.push(`<span class="set-tag rir">RIR ${rirLabel(s.rir)}</span>`);
+  if (s.rest) t.push(`<span class="set-tag rest">⏱ ${fmtRest(s.rest)} rest</span>`);
   return t.length ? `<div class="set-tags">${t.join('')}</div>` : '';
 }
 
@@ -2513,7 +2591,16 @@ function setRowHtml(s, key, num) {
       <button class="set-del" onclick="event.stopPropagation(); askDeleteSet('${key}')" title="Delete set" aria-label="Delete set">🗑</button>
     </div>
     ${setTagsHtml(s, exNameForKey(key))}
+    ${rirAskFor(key, s) ? rirAskHtml(key) : ''}
   </div>`;
+}
+// ask once, on the set just logged with Next set, until it's answered or skipped
+function rirAskFor(key, s) {
+  if (s.rir != null) return false;
+  const m = /^(?:c|s(\d+)_)(\d+)$/.exec(key);
+  if (!m || !workout || !workout.current) return false;
+  const ex = slotEx(m[1] ? +m[1] : 0);
+  return !!ex && ex.rirAsk === +m[2];
 }
 
 function startEditSet(key) {
@@ -2573,6 +2660,7 @@ function logSet(k = 0) {
   const p = ex.pending || newPending();
   if (p.max) ex.sets.forEach(s => s.max = false);
   ex.sets.push(setFromPending(reps, weight, p));
+  ex.rirAsk = ex.sets.length - 1;
   ex.pending = newPending();
   ex.notes = sEl('ex-notes', k).value.trim();
   store.active = workout;
@@ -2581,6 +2669,96 @@ function logSet(k = 0) {
   sEl('in-reps', k).value = '';
   sEl('in-weight', k).value = '';
   renderSetRows();
+  restStarted();
+}
+
+/* ---------- rest timer ----------
+   Counts up from the last set you logged (workout.lastSetAt). With a target picked
+   (saved in settings), it turns green and buzzes/beeps once when rest is up. */
+const REST_TARGETS = [0, 60, 90, 120, 150, 180, 240];
+let restTick = null, restAlerted = false, restAudio = null;
+function restTarget() { return +(store.settings.restTarget || 0); }
+function restElapsed() {
+  const last = workout && workout.lastSetAt;
+  return last ? (Date.now() - last) / 1000 : null;
+}
+// called from a tap (logSet), which is also what lets iOS play the beep later
+function restStarted() {
+  restAlerted = false;
+  try {
+    if (!restAudio && (window.AudioContext || window.webkitAudioContext)) restAudio = new (window.AudioContext || window.webkitAudioContext)();
+    if (restAudio && restAudio.state === 'suspended') restAudio.resume();
+  } catch (e) { restAudio = null; }
+  renderRest();
+}
+function restAlert() {
+  try { if (navigator.vibrate) navigator.vibrate([250, 120, 250]); } catch (e) {}
+  try {
+    if (!restAudio) return;
+    const t0 = restAudio.currentTime;
+    [0, 0.22].forEach(d => {
+      const o = restAudio.createOscillator(), g = restAudio.createGain();
+      o.frequency.value = 880; o.connect(g); g.connect(restAudio.destination);
+      g.gain.setValueAtTime(0.0001, t0 + d);
+      g.gain.exponentialRampToValueAtTime(0.4, t0 + d + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + d + 0.18);
+      o.start(t0 + d); o.stop(t0 + d + 0.2);
+    });
+  } catch (e) {}
+}
+function renderRest() {
+  const bar = document.getElementById('rest-bar');
+  if (!bar) return;
+  const onLog = document.getElementById('screen-log').classList.contains('active');
+  const el = restElapsed();
+  const lockEl = document.getElementById('lift-lock-rest');
+  if (!onLog || editingHistoryIdx !== null || el == null || el > REST_MAX_SEC) {
+    bar.hidden = true;
+    if (lockEl) { lockEl.textContent = ''; lockEl.classList.remove('go'); }
+    if (restTick) { clearInterval(restTick); restTick = null; }
+    return;
+  }
+  const target = restTarget();
+  const go = target > 0 && el >= target;
+  if (go && !restAlerted) { restAlerted = true; restAlert(); }
+  bar.hidden = false;
+  bar.classList.toggle('go', go);
+  document.getElementById('rest-label').textContent = go ? 'Rest done' : 'Rest';
+  document.getElementById('rest-time').textContent = fmtRest(el);
+  const tb = document.getElementById('rest-target');
+  tb.className = 'chip' + (target ? ' rir-on' : '');
+  tb.innerHTML = `<span class="ck">Timer</span><span class="cv">${target ? fmtRest(target) : 'Off'}</span><span class="caret">▾</span>`;
+  if (lockEl) { lockEl.textContent = (go ? '✓ ' : '') + fmtRest(el); lockEl.classList.toggle('go', go); }
+  if (!restTick) restTick = setInterval(renderRest, 1000);
+}
+function openRestMenu(e) {
+  e.stopPropagation();
+  closeChipMenu();
+  const cur = restTarget();
+  const m = document.createElement('div');
+  m.className = 'chip-menu';
+  REST_TARGETS.forEach(v => {
+    const d = document.createElement('div');
+    d.className = 'mi' + (v === cur ? ' on' : '');
+    d.innerHTML = escapeHtml(v ? fmtRest(v) + ' rest' : 'No timer') + (v === cur ? '<span class="tick">✓</span>' : '');
+    d.onclick = ev => {
+      ev.stopPropagation();
+      const st = store.settings;   // a per-phone preference: kept locally, not synced
+      st.restTarget = v;
+      store.settings = st;
+      restAlerted = (restElapsed() || 0) >= v && v > 0;   // don't buzz for time already past
+      closeChipMenu();
+      renderRest();
+    };
+    m.appendChild(d);
+  });
+  document.body.appendChild(m);
+  const r = e.currentTarget.getBoundingClientRect();
+  m.style.left = Math.max(10, Math.min(r.left, window.innerWidth - m.offsetWidth - 10)) + 'px';
+  let y = r.bottom + 6;
+  if (y + m.offsetHeight > window.innerHeight - 10) y = r.top - m.offsetHeight - 6;
+  m.style.top = Math.max(10, y) + 'px';
+  chipMenuEl = m;
 }
 
 // clear the active entry row (the in-progress set) — for when "Next set" prefilled
@@ -2785,6 +2963,7 @@ function recordWorkout(force) {
   delete workout.plan;             // any unused planned exercises aren't part of the record
   delete workout.currentIdx;       // "went back to an earlier exercise" is a live-session concept only
   delete workout.fromPlan;
+  delete workout.lastSetAt;        // the rest clock is live-session only; each set keeps its own rest
   workout.exercises.forEach(ex => { delete ex.po; });   // plan position only orders the live top row
 
   if (editingHistoryIdx !== null) {
@@ -2851,6 +3030,11 @@ function openChipMenu(e, i, kind) {
     options = [
       { v: null, label: 'Normal', on: !s.tempo },
       ...Object.entries(TEMPOS).map(([k, v]) => ({ v: k, label: v, on: s.tempo === k }))
+    ];
+  } else if (kind === 'rir') {
+    options = [
+      { v: null, label: 'Not set', on: !rirLabel(s.rir) },
+      ...RIR_OPTS.map(v => ({ v, label: rirOptionLabel(v), on: rirLabel(s.rir) === rirLabel(v) }))
     ];
   } else if (kind === 'grip') {
     const grips = gripsForExercise(exNameForKey(i));
@@ -2955,6 +3139,8 @@ function applyChip(key, kind, v) {
     s.tempo = v;
   } else if (kind === 'grip') {
     s.grip = v;
+  } else if (kind === 'rir') {
+    s.rir = v;
   } else {
     s.extra = v;
   }
@@ -3082,6 +3268,7 @@ function tagsString(s) {
   if (s.brand) t.push(s.brand);
   if (s.grip) t.push(s.grip);
   if (s.tempo && TEMPOS[s.tempo]) t.push(TEMPOS[s.tempo]);
+  if (rirLabel(s.rir)) t.push('RIR ' + rirLabel(s.rir));
   return t.join(' · ');
 }
 // "Deload · Chest, Triceps" — the workout's type + body parts, for display/export
@@ -3094,8 +3281,9 @@ function setChipHtml(s) {
   const grip = s.grip ? ` <span class="tech-tag">${escapeHtml(s.grip.toUpperCase())}</span>` : '';
   const tempo = s.tempo && TEMPOS[s.tempo] ? ` <span class="tech-tag">${TEMPOS[s.tempo].toUpperCase()}</span>` : '';
   const brand = s.brand ? ` <span class="tech-tag">${escapeHtml(s.brand.toUpperCase())}</span>` : '';
+  const rir = rirLabel(s.rir) ? ` <span class="tech-tag">RIR ${rirLabel(s.rir)}</span>` : '';
   if (s.max) return `<div class="hist-chip max">${escapeHtml(String(s.weight))} × ${escapeHtml(String(s.reps))} ${FLAME}</div>`;
-  return `<div class="hist-chip">${escapeHtml(String(s.weight))} × ${escapeHtml(String(s.reps))}${tech}${brand}${grip}${tempo}</div>`;
+  return `<div class="hist-chip">${escapeHtml(String(s.weight))} × ${escapeHtml(String(s.reps))}${tech}${brand}${grip}${tempo}${rir}</div>`;
 }
 
 function openPerf() {
@@ -3664,7 +3852,7 @@ function mergeRemote(remote) {
   if ((p.profileUpdatedAt || 0) > (s.profileUpdatedAt || 0)) {
     ['name', 'height', 'bodyweight', 'unit'].forEach(k => { if (p[k] !== undefined) s[k] = p[k]; });
     if (Array.isArray(p.maxLifts)) s.maxLifts = p.maxLifts;
-    if (Array.isArray(p.bodyweightLog)) s.bodyweightLog = p.bodyweightLog;
+    if (Array.isArray(p.bodyweightLog)) { s.bodyweightLog = p.bodyweightLog; normBwLog(s); }
     if (Array.isArray(p.brands)) s.brands = p.brands;
     if (p.deloadResetISO !== undefined) s.deloadResetISO = p.deloadResetISO;
     s.profileUpdatedAt = p.profileUpdatedAt;

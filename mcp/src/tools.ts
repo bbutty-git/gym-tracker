@@ -12,6 +12,7 @@ import {
   EXTRAS,
   TEMPLATE_CAP,
   TEMPO_KEYS,
+  bodyweightEntries,
   WORKOUT_TYPES,
   describeSet,
   findWorkout,
@@ -27,6 +28,7 @@ import {
   workoutSetCount,
   workoutVolume,
   type Exercise,
+  type GymSet,
   type Template,
   type Workout
 } from './gym.js';
@@ -39,7 +41,14 @@ const setInput = z.object({
   extra: z.enum(EXTRAS).nullish().describe('Optional set tag.'),
   grip: z.string().nullish().describe('Grip type for cable machines, e.g. "wide grip", "neutral grip", "rope".'),
   brand: z.string().nullish().describe('Machine brand, e.g. "Hammer Strength", "Life Fitness".'),
-  tempo: z.enum(TEMPO_KEYS).nullish().describe('Rep tempo: paused or long pause. Leave unset for normal.')
+  tempo: z.enum(TEMPO_KEYS).nullish().describe('Rep tempo: paused or long pause. Leave unset for normal.'),
+  rir: z
+    .number()
+    .min(0)
+    .max(10)
+    .nullish()
+    .describe('Reps in reserve the user reported: 0 = failure, 1–3, 4 = 4 or more. Leave unset if unknown.'),
+  rest: z.number().min(0).nullish().describe('Seconds rested before this set, if known.')
 });
 
 const exerciseInput = z.object({
@@ -59,6 +68,41 @@ function toExercise(ex: z.infer<typeof exerciseInput>): Exercise {
     sets: ex.sets.map(normalizeSet),
     ...(ex.superset ? { superset: ex.superset } : {})
   };
+}
+
+/**
+ * A saved workout is a plan, not a record: the app loads its sets as the ones you'll do,
+ * so a logged RIR or rest there would read as already done. Targets go in the notes.
+ */
+function toTemplateExercise(ex: z.infer<typeof exerciseInput>): Exercise {
+  const e = toExercise(ex);
+  e.sets = e.sets.map(({ rir: _rir, rest: _rest, at: _at, ...plan }) => plan as GymSet);
+  return e;
+}
+
+/**
+ * update_workout replaces the exercise list. Keep what only the app can know about a
+ * set (when it was logged, its rest and RIR) when the same exercise and set position is
+ * still there and the edit didn't set a new value.
+ */
+function keepSetTiming(next: Exercise[], prev: Exercise[]): Exercise[] {
+  const used = new Set<number>();
+  return next.map((ex) => {
+    const i = prev.findIndex((p, k) => !used.has(k) && p.name.toLowerCase() === ex.name.toLowerCase());
+    if (i === -1) return ex;
+    used.add(i);
+    const old = prev[i]!.sets;
+    ex.sets = ex.sets.map((s, j) => {
+      const o = old[j];
+      if (!o) return s;
+      const out: GymSet = { ...s };
+      if (o.at != null) out.at = o.at;
+      if (out.rest == null && o.rest != null) out.rest = o.rest;
+      if (out.rir == null && o.rir != null) out.rir = o.rir;
+      return out;
+    });
+    return ex;
+  });
 }
 
 function templateText(t: Template, unit: string): string {
@@ -335,7 +379,7 @@ export function buildServer(session: Session): McpServer {
         if (bodyParts) w.bodyParts = bodyParts;
         if (comment !== undefined) w.comment = comment;
         if (exercises) {
-          w.exercises = exercises.map(toExercise);
+          w.exercises = keepSetTiming(exercises.map(toExercise), w.exercises || []);
         }
         w.editedAt = Date.now();
         w.synced = false;
@@ -386,10 +430,9 @@ export function buildServer(session: Session): McpServer {
       if (!isISODate(date)) return text(`"${date}" is not a valid YYYY-MM-DD date.`);
       const value = String(weight).trim();
       const state = await mutateState(sb(), session.userId, (s) => {
-        const log = Array.isArray(s.profile.bodyweightLog) ? s.profile.bodyweightLog : [];
-        s.profile.bodyweightLog = [...log.filter((e) => e.dateISO !== date), { dateISO: date, weight: value }].sort(
-          (a, b) => a.dateISO.localeCompare(b.dateISO)
-        );
+        // the app's {date, value} shape; also repairs entries older builds wrote as {dateISO, weight}
+        const log = bodyweightEntries(s.profile.bodyweightLog).filter((e) => e.date !== date);
+        s.profile.bodyweightLog = [...log, { date, value }].sort((a, b) => a.date.localeCompare(b.date));
         s.profile.bodyweight = value;
         s.profile.profileUpdatedAt = Date.now(); // profile is last-write-wins on merge
       });
@@ -434,7 +477,7 @@ export function buildServer(session: Session): McpServer {
         createdAt: now,
         editedAt: now,
         source: 'claude',
-        exercises: exercises.map(toExercise)
+        exercises: exercises.map(toTemplateExercise)
       };
       if (type) tpl.type = type;
       if (bodyParts?.length) tpl.bodyParts = bodyParts;

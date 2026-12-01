@@ -36,6 +36,12 @@ export interface GymSet {
   grip: string | null;
   brand: string | null;
   tempo: Tempo | null;
+  /** Reps in reserve the user reported for this set: 0 = failure, 4 = "4 or more". Missing on older sets. */
+  rir?: number | null;
+  /** When the set was logged in the app (ms since epoch). Missing on older or typed-in sets. */
+  at?: number;
+  /** Seconds of rest before this set (since the previous set logged in the workout). */
+  rest?: number | null;
 }
 
 export interface Exercise {
@@ -59,13 +65,33 @@ export interface Workout {
   editedAt?: number;
 }
 
+export interface BodyweightEntry {
+  date: string;
+  value: string;
+}
+
+/** Bodyweight log in the app's {date, value} shape, one entry per day, oldest first. */
+export function bodyweightEntries(log: unknown): BodyweightEntry[] {
+  const byDay = new Map<string, BodyweightEntry>();
+  (Array.isArray(log) ? log : []).forEach((e: any) => {
+    if (!e || typeof e !== 'object') return;
+    const date = e.date ?? e.dateISO;
+    const value = e.value ?? e.weight;
+    if (typeof date === 'string' && date && value != null && String(value).trim() !== '') {
+      byDay.set(date, { date, value: String(value) });
+    }
+  });
+  return [...byDay.values()].sort((a, b) => a.date.localeCompare(b.date));
+}
+
 export interface Profile {
   name?: string;
   height?: string;
   bodyweight?: string;
   unit?: string;
   maxLifts?: unknown[];
-  bodyweightLog?: { dateISO: string; weight: string }[];
+  /** The app's shape. Older connector builds wrote {dateISO, weight}; read both via bodyweightEntries(). */
+  bodyweightLog?: BodyweightEntry[];
   deloadResetISO?: string | null;
   brands?: string[];
   profileUpdatedAt?: number;
@@ -137,6 +163,8 @@ export function normalizeSet(raw: {
   grip?: string | null;
   brand?: string | null;
   tempo?: string | null;
+  rir?: number | null;
+  rest?: number | null;
 }): GymSet {
   const extra = raw.extra && (EXTRAS as readonly string[]).includes(raw.extra) ? (raw.extra as Extra) : null;
   const tempo = raw.tempo && raw.tempo in TEMPOS ? (raw.tempo as Tempo) : null;
@@ -148,8 +176,27 @@ export function normalizeSet(raw: {
     extra,
     grip: clean(raw.grip),
     brand: clean(raw.brand),
-    tempo
+    tempo,
+    rir: normalizeRir(raw.rir),
+    ...(raw.rest != null && raw.rest > 0 ? { rest: Math.round(raw.rest) } : {})
   };
+}
+
+/** 0–4 whole reps in reserve; 4 stands for "4 or more". Anything else is unset. */
+export function normalizeRir(v: unknown): number | null {
+  const n = typeof v === 'string' ? parseFloat(v) : typeof v === 'number' ? v : NaN;
+  if (!Number.isFinite(n) || n < 0) return null;
+  return Math.min(4, Math.round(n));
+}
+
+export function rirLabel(v: number | null | undefined): string | null {
+  if (v == null || !Number.isFinite(v)) return null;
+  return v >= 4 ? '4+' : String(v);
+}
+
+export function fmtRest(sec: number): string {
+  const s = Math.max(0, Math.round(sec));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
 /** Superset number per exercise for display (0 = not in one); a lone member doesn't count. */
@@ -199,7 +246,9 @@ export function describeSet(s: GymSet, unit: string): string {
     s.extra ? s.extra : null,
     s.brand ? s.brand : null,
     s.grip ? s.grip : null,
-    s.tempo ? TEMPOS[s.tempo as Tempo] || s.tempo : null
+    s.tempo ? TEMPOS[s.tempo as Tempo] || s.tempo : null,
+    rirLabel(s.rir) ? `RIR ${rirLabel(s.rir)}` : null,
+    s.rest ? `rest ${fmtRest(s.rest)}` : null
   ].filter(Boolean);
   return `${s.weight}${unit} x ${s.reps}${tags.length ? ` [${tags.join(', ')}]` : ''}`;
 }
