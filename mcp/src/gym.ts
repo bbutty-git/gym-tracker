@@ -36,7 +36,7 @@ export interface GymSet {
   grip: string | null;
   brand: string | null;
   tempo: Tempo | null;
-  /** Reps in reserve the user reported for this set: 0 = failure, 4 = "4 or more". Missing on older sets. */
+  /** Reps in reserve the user typed for this set (0 = failure). Optional; missing on older sets. */
   rir?: number | null;
   /** When the set was logged in the app (ms since epoch). Missing on older or typed-in sets. */
   at?: number;
@@ -182,16 +182,15 @@ export function normalizeSet(raw: {
   };
 }
 
-/** 0–4 whole reps in reserve; 4 stands for "4 or more". Anything else is unset. */
+/** Whole reps in reserve, 0–10, like the app's RIR field. Anything else is unset. */
 export function normalizeRir(v: unknown): number | null {
   const n = typeof v === 'string' ? parseFloat(v) : typeof v === 'number' ? v : NaN;
   if (!Number.isFinite(n) || n < 0) return null;
-  return Math.min(4, Math.round(n));
+  return Math.min(10, Math.round(n));
 }
 
 export function rirLabel(v: number | null | undefined): string | null {
-  if (v == null || !Number.isFinite(v)) return null;
-  return v >= 4 ? '4+' : String(v);
+  return v == null || !Number.isFinite(v) ? null : String(v);
 }
 
 export function fmtRest(sec: number): string {

@@ -47,7 +47,7 @@ const setInput = z.object({
     .min(0)
     .max(10)
     .nullish()
-    .describe('Reps in reserve the user reported: 0 = failure, 1–3, 4 = 4 or more. Leave unset if unknown.'),
+    .describe('Reps in reserve the user reported, 0 = failure. Leave unset if unknown.'),
   rest: z.number().min(0).nullish().describe('Seconds rested before this set, if known.')
 });
 

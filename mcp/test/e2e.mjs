@@ -251,9 +251,9 @@ ok('update_workout keeps grip and tempo', !!upSet && upSet.grip === 'wide grip' 
 const rirLog = await call('log_workout', { dateISO: '2026-08-23', exercises: [
   { name: 'Leg Press', sets: [{ reps: 10, weight: 300, rir: 3, rest: 120 }, { reps: 8, weight: 300, rir: 7 }] }] });
 const rirW = fake.current().history.find((w) => w.dateISO === '2026-08-23');
-ok('log_workout saves RIR and rest, capping RIR at 4+',
-  rirW?.exercises[0].sets[0].rir === 3 && rirW.exercises[0].sets[0].rest === 120 && rirW.exercises[0].sets[1].rir === 4 &&
-  rirLog.includes('RIR 4+'), rirLog);
+ok('log_workout saves RIR and rest',
+  rirW?.exercises[0].sets[0].rir === 3 && rirW.exercises[0].sets[0].rest === 120 && rirW.exercises[0].sets[1].rir === 7 &&
+  rirLog.includes('RIR 7') && rirLog.includes('rest 2:00'), rirLog);
 await call('update_workout', { id: 1000, exercises: [
   { name: 'Lat Pulldown', sets: [{ reps: 12, weight: 100 }, { reps: 10, weight: 110 }] },
   { name: 'Seated Row', sets: [{ reps: 11, weight: 140 }] }] });
