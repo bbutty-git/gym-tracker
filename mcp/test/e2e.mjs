@@ -19,14 +19,16 @@ const SEED = {
           { reps: '12', weight: '100', type: 'working', max: false, extra: null },
           { reps: '10', weight: '110', type: 'working', max: true,  extra: null }] },
         { name: 'Seated Row', notes: '', sets: [
-          { reps: '10', weight: '140', type: 'working', max: false, extra: null }] }
+          { reps: '10', weight: '140', type: 'working', max: false, extra: null, rir: 2, at: 1500, rest: 95 }] }
       ] },
     { dateISO: '2026-08-15', startedAt: 900, type: 'Strength', bodyParts: ['Chest'], editedAt: 900,
       exercises: [{ name: 'Bench Press', notes: '', sets: [
         { reps: '5', weight: '185', type: 'working', max: false, extra: null }] }] }
   ],
   deleted: [],
-  profile: { unit: 'lbs', profileUpdatedAt: 1 },
+  // app entries are {date, value}; one left over from an older connector build is {dateISO, weight}
+  profile: { unit: 'lbs', profileUpdatedAt: 1,
+    bodyweightLog: [{ date: '2026-08-01', value: '183' }, { dateISO: '2026-08-10', weight: '182' }] },
   // written by the app; the connector must carry these through every write untouched
   templates: [{ id: 'tpl_1', name: 'Push day', createdAt: 5, editedAt: 5, source: 'claude',
     exercises: [{ name: 'Bench Press', notes: 'Pause on chest', sets: [{ weight: '185', reps: '8' }] }] }],
@@ -204,6 +206,7 @@ ok('list_workouts filters by body part', backOnly.includes('2026-08-18') && !bac
 
 const one = await call('get_workout', { id: 1000 });
 ok('get_workout shows every set', one.includes('Lat Pulldown') && one.includes('110lbs x 10') && one.includes('max set'), one);
+ok('get_workout shows RIR and rest the app logged', one.includes('140lbs x 10 [RIR 2, rest 1:35]'), one);
 
 const hist = await call('exercise_history', { exercise: 'pulldown' });
 ok('exercise_history finds by substring and reports a best set',
@@ -245,13 +248,30 @@ const upEx = await call('update_workout', { id: added.startedAt, exercises: [
 const upSet = fake.current().history.find((w) => w.startedAt === added.startedAt)?.exercises[0]?.sets[0];
 ok('update_workout keeps grip and tempo', !!upSet && upSet.grip === 'wide grip' && upSet.tempo === 'paused', upEx);
 
+const rirLog = await call('log_workout', { dateISO: '2026-08-23', exercises: [
+  { name: 'Leg Press', sets: [{ reps: 10, weight: 300, rir: 3, rest: 120 }, { reps: 8, weight: 300, rir: 7 }] }] });
+const rirW = fake.current().history.find((w) => w.dateISO === '2026-08-23');
+ok('log_workout saves RIR and rest',
+  rirW?.exercises[0].sets[0].rir === 3 && rirW.exercises[0].sets[0].rest === 120 && rirW.exercises[0].sets[1].rir === 7 &&
+  rirLog.includes('RIR 7') && rirLog.includes('rest 2:00'), rirLog);
+await call('update_workout', { id: 1000, exercises: [
+  { name: 'Lat Pulldown', sets: [{ reps: 12, weight: 100 }, { reps: 10, weight: 110 }] },
+  { name: 'Seated Row', sets: [{ reps: 11, weight: 140 }] }] });
+const keptSet = fake.current().history.find((w) => w.startedAt === 1000)?.exercises[1]?.sets[0];
+ok('update_workout keeps when a set was logged, its rest and RIR',
+  keptSet?.reps === '11' && keptSet.at === 1500 && keptSet.rest === 95 && keptSet.rir === 2, JSON.stringify(keptSet));
+
 const upd = await call('update_workout', { id: added.startedAt, comment: 'felt strong', bodyParts: ['Back', 'Biceps'] });
 ok('update_workout edits in place', upd.includes('felt strong'), upd);
 ok('update kept the same workout id', fake.current().history.filter((w) => w.startedAt === added.startedAt).length === 1);
 
 const bw = await call('log_bodyweight', { weight: 181.5, dateISO: '2026-08-22' });
 ok('log_bodyweight records an entry', bw.includes('181.5'), bw);
-ok('bodyweight lands in the profile', fake.current().profile.bodyweightLog?.some((e) => e.weight === '181.5'));
+const bwLog = fake.current().profile.bodyweightLog;
+ok('bodyweight is saved in the app shape {date, value}', bwLog?.some((e) => e.date === '2026-08-22' && e.value === '181.5'), JSON.stringify(bwLog));
+ok('older {dateISO, weight} entries are repaired and app entries kept, oldest first',
+  JSON.stringify(bwLog) === JSON.stringify([{ date: '2026-08-01', value: '183' }, { date: '2026-08-10', value: '182' }, { date: '2026-08-22', value: '181.5' }]),
+  JSON.stringify(bwLog));
 
 const del = await call('delete_workout', { id: added.startedAt });
 ok('delete_workout removes it', del.includes('Deleted'), del);
