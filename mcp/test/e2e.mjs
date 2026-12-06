@@ -353,6 +353,16 @@ const authViaRewrite = await fetch(`${base}/api/index?__path=/authorize&${authQs
 ok('authorize still sees its query params through the rewrite',
   authViaRewrite.status === 200 && (await authViaRewrite.text()).includes('Connect Gym Tracker'), `status ${authViaRewrite.status}`);
 
+/* ---------- rest and RIR targets on saved workouts ---------- */
+const tgt = await call('save_template', { name: 'Targets test', exercises: [
+  { name: 'Squat', sets: [{ reps: 5, weight: 225, restTarget: '2:30', rirTarget: '1-2', rir: 1, rest: 99 },
+    { reps: 5, weight: 225, restTarget: 180, rirTarget: 2 }] }] });
+const tSets = fake.current().templates.find((t) => t.name === 'Targets test')?.exercises[0]?.sets;
+ok('save_template keeps rest and RIR targets, drops actual rir/rest',
+  tSets?.[0]?.restTarget === 150 && tSets[0].rirTarget === '1–2' && tSets[1].restTarget === 180 && tSets[1].rirTarget === '2' &&
+  tSets[0].rir === undefined && tSets[0].rest === undefined, JSON.stringify(tSets));
+ok('save_template shows the targets', tgt.includes('target RIR 1–2') && tgt.includes('target rest 2:30'), tgt);
+
 /* ---------- token isolation ---------- */
 const bogus = await rpc('tools/list', {}, 'not-a-real-token');
 ok('a forged bearer token is rejected', !bogus.result, JSON.stringify(bogus).slice(0, 200));

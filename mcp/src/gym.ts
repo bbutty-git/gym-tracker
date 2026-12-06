@@ -42,6 +42,10 @@ export interface GymSet {
   at?: number;
   /** Seconds of rest before this set (since the previous set logged in the workout). */
   rest?: number | null;
+  /** Planned rest before this set, in seconds (from a saved workout). The app's rest clock alerts at it. */
+  restTarget?: number;
+  /** Planned RIR, e.g. "2" or "1–2" (from a saved workout). Shown greyed in the app's RIR field. */
+  rirTarget?: string;
 }
 
 export interface Exercise {
@@ -165,6 +169,8 @@ export function normalizeSet(raw: {
   tempo?: string | null;
   rir?: number | null;
   rest?: number | null;
+  restTarget?: number | string | null;
+  rirTarget?: number | string | null;
 }): GymSet {
   const extra = raw.extra && (EXTRAS as readonly string[]).includes(raw.extra) ? (raw.extra as Extra) : null;
   const tempo = raw.tempo && raw.tempo in TEMPOS ? (raw.tempo as Tempo) : null;
@@ -178,8 +184,35 @@ export function normalizeSet(raw: {
     brand: clean(raw.brand),
     tempo,
     rir: normalizeRir(raw.rir),
-    ...(raw.rest != null && raw.rest > 0 ? { rest: Math.round(raw.rest) } : {})
+    ...(raw.rest != null && raw.rest > 0 ? { rest: Math.round(raw.rest) } : {}),
+    ...planTargets(raw)
   };
+}
+
+/** "1:30" or 90 → 90 seconds; same reading as the app's rest field. */
+export function parseRestSeconds(v: unknown): number | null {
+  const t = String(v ?? '').trim();
+  if (!t) return null;
+  const m = /^(\d+):(\d{1,2})$/.exec(t);
+  if (m) return +m[1]! * 60 + +m[2]!;
+  const n = parseFloat(t);
+  if (!Number.isFinite(n) || n <= 0) return null;
+  return Math.round(n < 10 ? n * 60 : n);
+}
+
+/** "1-2", "1 to 2", 2 → "1–2" / "2"; anything else is dropped. Mirrors the app. */
+export function normRirTarget(v: unknown): string | null {
+  const t = String(v ?? '').trim().replace(/\s*(?:-|–|to)\s*/, '–');
+  return /^\d{1,2}(–\d{1,2})?$/.test(t) ? t : null;
+}
+
+function planTargets(raw: { restTarget?: unknown; rirTarget?: unknown }): Pick<GymSet, 'restTarget' | 'rirTarget'> {
+  const out: Pick<GymSet, 'restTarget' | 'rirTarget'> = {};
+  const rt = parseRestSeconds(raw.restTarget);
+  if (rt) out.restTarget = rt;
+  const rir = normRirTarget(raw.rirTarget);
+  if (rir) out.rirTarget = rir;
+  return out;
 }
 
 /** Whole reps in reserve, 0–10, like the app's RIR field. Anything else is unset. */
@@ -247,7 +280,9 @@ export function describeSet(s: GymSet, unit: string): string {
     s.grip ? s.grip : null,
     s.tempo ? TEMPOS[s.tempo as Tempo] || s.tempo : null,
     rirLabel(s.rir) ? `RIR ${rirLabel(s.rir)}` : null,
-    s.rest ? `rest ${fmtRest(s.rest)}` : null
+    s.rest ? `rest ${fmtRest(s.rest)}` : null,
+    s.rirTarget ? `target RIR ${s.rirTarget}` : null,
+    s.restTarget ? `target rest ${fmtRest(s.restTarget)}` : null
   ].filter(Boolean);
   return `${s.weight}${unit} x ${s.reps}${tags.length ? ` [${tags.join(', ')}]` : ''}`;
 }
