@@ -48,7 +48,15 @@ const setInput = z.object({
     .max(10)
     .nullish()
     .describe('Reps in reserve the user reported, 0 = failure. Leave unset if unknown.'),
-  rest: z.number().min(0).nullish().describe('Seconds rested before this set, if known.')
+  rest: z.number().min(0).nullish().describe('Seconds rested before this set, if known. For a finished set only.'),
+  restTarget: z
+    .union([z.number(), z.string()])
+    .nullish()
+    .describe('Planned rest before this set: seconds (90) or "m:ss" ("1:30"). In a saved workout the app rest clock beeps at it.'),
+  rirTarget: z
+    .union([z.number(), z.string()])
+    .nullish()
+    .describe('Planned reps in reserve: 2, or a range like "1-2". Shown greyed in the app RIR field.')
 });
 
 const exerciseInput = z.object({
@@ -72,11 +80,11 @@ function toExercise(ex: z.infer<typeof exerciseInput>): Exercise {
 
 /**
  * A saved workout is a plan, not a record: the app loads its sets as the ones you'll do,
- * so a logged RIR or rest there would read as already done. Targets go in the notes.
+ * so a logged RIR or rest there would read as already done. Use restTarget/rirTarget.
  */
 function toTemplateExercise(ex: z.infer<typeof exerciseInput>): Exercise {
   const e = toExercise(ex);
-  e.sets = e.sets.map(({ rir: _rir, rest: _rest, at: _at, ...plan }) => plan as GymSet);
+  e.sets = e.sets.map(({ rir: _rir, rest: _rest, at: _at, ...plan }) => plan as GymSet);   // targets stay
   return e;
 }
 
@@ -160,7 +168,8 @@ export function buildServer(session: Session): McpServer {
         'numeric "id" (its startedAt timestamp). Use log_workout only for a session that already ' +
         'happened. When the user wants a workout to do later, use save_template: it appears in the ' +
         'app under Load a workout, prefilled, and the user deletes it there or via delete_template. ' +
-        'Put form cues, targets and rest times in each exercise\'s notes. The app owns in-progress ' +
+        'Put rest and RIR targets on each set (restTarget, rirTarget) and form cues in the exercise notes. ' +
+        'On finished sets, rir and rest are what the user actually did. The app owns in-progress ' +
         'workouts, which do not sync.'
     }
   );
@@ -449,7 +458,8 @@ export function buildServer(session: Session): McpServer {
       description:
         'Save a prefilled workout the user will do later. It shows up in the app under Load a workout ' +
         '(the app syncs when that sheet opens); loading it prefills every exercise, set and note, and ' +
-        'the user can still change anything. Put form cues, targets and rest in each exercise\'s notes. ' +
+        'the user can still change anything. Give each set a restTarget (rest before it) and rirTarget; ' +
+        'the app shows them greyed and beeps when the rest clock reaches restTarget. Form cues go in notes. ' +
         'Reuse the user\'s existing exercise names (check exercise_history or list_workouts) so stats line up.',
       inputSchema: {
         name: z.string().trim().min(1).max(60).describe('Short name shown in the app, e.g. "Push day, Thu".'),
