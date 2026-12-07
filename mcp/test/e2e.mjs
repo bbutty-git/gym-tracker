@@ -289,7 +289,7 @@ const saved = await call('save_template', {
   ]
 });
 ok('save_template confirms and points at Load a workout', saved.startsWith('Saved.') && saved.includes('Load a workout'), saved);
-ok('save_template echoes notes and the superset', saved.includes('note: Elbows 45, 3s down') && saved.includes('[superset 1]'), saved);
+ok('save_template echoes notes and the superset', saved.includes('workout notes: Elbows 45, 3s down') && saved.includes('[superset 1]'), saved);
 let tpls = fake.current().templates;
 const pushT = tpls.find((t) => t.name === 'Push day, Thu');
 ok('template is stored next to the app\'s existing ones', tpls.length === 2 && tpls.some((t) => t.id === 'tpl_1'), JSON.stringify(tpls.map((t) => t.id)));
@@ -306,7 +306,7 @@ ok('template keeps notes, superset labels, grip, tempo and comment',
 const listedT = await call('list_templates', {});
 ok('list_templates shows both, newest first', listedT.indexOf('Push day, Thu') < listedT.indexOf('Push day\n') && listedT.includes(pushT.id), listedT);
 const oneT = await call('list_templates', { id: pushT.id });
-ok('list_templates with an id shows it in full', oneT.includes('note: Squeeze 1s') && oneT.includes('Comment: Rest 90s'), oneT);
+ok('list_templates with an id shows it in full', oneT.includes('workout notes: Squeeze 1s') && oneT.includes('Comment: Rest 90s'), oneT);
 
 const again = await call('save_template', { name: 'push day, thu', exercises: [{ name: 'Dips', sets: [{ weight: 0, reps: 10 }] }], replace: true });
 tpls = fake.current().templates;
@@ -362,6 +362,23 @@ ok('save_template keeps rest and RIR targets, drops actual rir/rest',
   tSets?.[0]?.restTarget === 150 && tSets[0].rirTarget === '1–2' && tSets[1].restTarget === 180 && tSets[1].rirTarget === '2' &&
   tSets[0].rir === undefined && tSets[0].rest === undefined, JSON.stringify(tSets));
 ok('save_template shows the targets', tgt.includes('target RIR 1–2') && tgt.includes('target rest 2:30'), tgt);
+
+/* ---------- workout notes vs lifter's notes ---------- */
+const ln = await call('log_workout', { dateISO: '2026-08-25', exercises: [
+  { name: 'Hack Squat', notes: 'Feet low, 3s down', lifterNotes: 'Knee felt fine, seat 4', sets: [{ reps: 8, weight: 180 }] }] });
+const lnW = fake.current().history.find((w) => w.dateISO === '2026-08-25');
+ok('log_workout stores workout notes and lifter\'s notes apart',
+  lnW?.exercises[0].notes === 'Feet low, 3s down' && lnW.exercises[0].lifterNotes === 'Knee felt fine, seat 4', JSON.stringify(lnW?.exercises[0]));
+ok('log_workout shows both notes, labelled',
+  ln.includes('workout notes: Feet low, 3s down') && ln.includes("lifter's notes: Knee felt fine, seat 4"), ln);
+await call('update_workout', { id: lnW.startedAt, exercises: [{ name: 'Hack Squat', notes: 'Feet low', sets: [{ reps: 9, weight: 180 }] }] });
+const lnU = fake.current().history.find((w) => w.startedAt === lnW.startedAt)?.exercises[0];
+ok('update_workout that leaves lifterNotes out keeps them', lnU?.lifterNotes === 'Knee felt fine, seat 4' && lnU.notes === 'Feet low', JSON.stringify(lnU));
+await call('update_workout', { id: lnW.startedAt, exercises: [{ name: 'Hack Squat', lifterNotes: '', sets: [{ reps: 9, weight: 180 }] }] });
+ok('update_workout can clear lifter\'s notes', !fake.current().history.find((w) => w.startedAt === lnW.startedAt)?.exercises[0].lifterNotes);
+await call('save_template', { name: 'Lifter notes test', exercises: [{ name: 'Curl', notes: 'Slow', lifterNotes: 'nope', sets: [{ weight: 30, reps: 10 }] }] });
+const lnT = fake.current().templates.find((t) => t.name === 'Lifter notes test')?.exercises[0];
+ok('saved workouts keep workout notes but leave lifter\'s notes blank', lnT?.notes === 'Slow' && lnT.lifterNotes === undefined, JSON.stringify(lnT));
 
 /* ---------- token isolation ---------- */
 const bogus = await rpc('tools/list', {}, 'not-a-real-token');

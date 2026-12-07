@@ -50,7 +50,10 @@ export interface GymSet {
 
 export interface Exercise {
   name: string;
+  /** Workout notes: the plan and form cues for this exercise (what a saved workout prefills). */
   notes?: string;
+  /** Lifter's notes: what the user wrote about it while lifting (how it felt, settings, next time). */
+  lifterNotes?: string;
   sets: GymSet[];
   /** Exercises sharing this id were done as a superset; they sit next to each other. */
   superset?: string;
