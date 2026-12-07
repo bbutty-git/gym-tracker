@@ -61,7 +61,14 @@ const setInput = z.object({
 
 const exerciseInput = z.object({
   name: z.string().min(1).describe('Exercise name, e.g. "Lat Pulldown".'),
-  notes: z.string().optional(),
+  notes: z
+    .string()
+    .optional()
+    .describe('Workout notes: the plan and form cues for this exercise. Shown in the app as "Workout notes".'),
+  lifterNotes: z
+    .string()
+    .optional()
+    .describe('Lifter\'s notes: the user\'s own notes from lifting (how it felt, seat setting, next time). Not used in saved workouts.'),
   sets: z.array(setInput).min(1),
   superset: z
     .string()
@@ -73,6 +80,7 @@ function toExercise(ex: z.infer<typeof exerciseInput>): Exercise {
   return {
     name: ex.name.trim(),
     notes: ex.notes || '',
+    ...(ex.lifterNotes?.trim() ? { lifterNotes: ex.lifterNotes.trim() } : {}),
     sets: ex.sets.map(normalizeSet),
     ...(ex.superset ? { superset: ex.superset } : {})
   };
@@ -84,6 +92,7 @@ function toExercise(ex: z.infer<typeof exerciseInput>): Exercise {
  */
 function toTemplateExercise(ex: z.infer<typeof exerciseInput>): Exercise {
   const e = toExercise(ex);
+  delete e.lifterNotes;   // the lifter writes these during the workout
   e.sets = e.sets.map(({ rir: _rir, rest: _rest, at: _at, ...plan }) => plan as GymSet);   // targets stay
   return e;
 }
@@ -93,12 +102,14 @@ function toTemplateExercise(ex: z.infer<typeof exerciseInput>): Exercise {
  * set (when it was logged, its rest and RIR) when the same exercise and set position is
  * still there and the edit didn't set a new value.
  */
-function keepSetTiming(next: Exercise[], prev: Exercise[]): Exercise[] {
+function keepSetTiming(next: Exercise[], prev: Exercise[], given: Array<{ lifterNotes?: string }> = []): Exercise[] {
   const used = new Set<number>();
-  return next.map((ex) => {
+  return next.map((ex, n) => {
     const i = prev.findIndex((p, k) => !used.has(k) && p.name.toLowerCase() === ex.name.toLowerCase());
     if (i === -1) return ex;
     used.add(i);
+    // an edit that leaves lifterNotes out keeps what the lifter wrote
+    if (given[n]?.lifterNotes === undefined && prev[i]!.lifterNotes) ex.lifterNotes = prev[i]!.lifterNotes;
     const old = prev[i]!.sets;
     ex.sets = ex.sets.map((s, j) => {
       const o = old[j];
@@ -120,7 +131,8 @@ function templateText(t: Template, unit: string): string {
   t.exercises.forEach((ex, e) => {
     lines.push(ssNo[e] ? `${ex.name}  [superset ${ssNo[e]}]` : ex.name);
     ex.sets.forEach((s, i) => lines.push(`  ${i + 1}. ${describeSet(s, unit)}`));
-    if (ex.notes) lines.push(`  note: ${ex.notes}`);
+    if (ex.notes) lines.push(`  workout notes: ${ex.notes}`);
+    if (ex.lifterNotes) lines.push(`  lifter's notes: ${ex.lifterNotes}`);
     lines.push('');
   });
   if (t.comment) lines.push(`Comment: ${t.comment}`);
@@ -150,7 +162,8 @@ function detail(w: Workout, unit: string): string {
   w.exercises.forEach((ex, e) => {
     lines.push(ssNo[e] ? `${ex.name}  [superset ${ssNo[e]}]` : ex.name);
     ex.sets.forEach((s, i) => lines.push(`  ${i + 1}. ${describeSet(s, unit)}`));
-    if (ex.notes) lines.push(`  note: ${ex.notes}`);
+    if (ex.notes) lines.push(`  workout notes: ${ex.notes}`);
+    if (ex.lifterNotes) lines.push(`  lifter's notes: ${ex.lifterNotes}`);
     lines.push('');
   });
   if (w.comment) lines.push(`Comment: ${w.comment}`);
@@ -168,7 +181,7 @@ export function buildServer(session: Session): McpServer {
         'numeric "id" (its startedAt timestamp). Use log_workout only for a session that already ' +
         'happened. When the user wants a workout to do later, use save_template: it appears in the ' +
         'app under Load a workout, prefilled, and the user deletes it there or via delete_template. ' +
-        'Put rest and RIR targets on each set (restTarget, rirTarget) and form cues in the exercise notes. ' +
+        'Put rest and RIR targets on each set (restTarget, rirTarget) and form cues in the exercise notes (shown as Workout notes); lifterNotes are the user\'s own notes from lifting. ' +
         'On finished sets, rir and rest are what the user actually did. The app owns in-progress ' +
         'workouts, which do not sync.'
     }
@@ -388,7 +401,7 @@ export function buildServer(session: Session): McpServer {
         if (bodyParts) w.bodyParts = bodyParts;
         if (comment !== undefined) w.comment = comment;
         if (exercises) {
-          w.exercises = keepSetTiming(exercises.map(toExercise), w.exercises || []);
+          w.exercises = keepSetTiming(exercises.map(toExercise), w.exercises || [], exercises);
         }
         w.editedAt = Date.now();
         w.synced = false;
@@ -459,7 +472,7 @@ export function buildServer(session: Session): McpServer {
         'Save a prefilled workout the user will do later. It shows up in the app under Load a workout ' +
         '(the app syncs when that sheet opens); loading it prefills every exercise, set and note, and ' +
         'the user can still change anything. Give each set a restTarget (rest before it) and rirTarget; ' +
-        'the app shows them greyed and beeps when the rest clock reaches restTarget. Form cues go in notes. ' +
+        'the app shows them greyed and beeps when the rest clock reaches restTarget. Form cues go in notes (the app\'s Workout notes); leave lifterNotes for the user. ' +
         'Reuse the user\'s existing exercise names (check exercise_history or list_workouts) so stats line up.',
       inputSchema: {
         name: z.string().trim().min(1).max(60).describe('Short name shown in the app, e.g. "Push day, Thu".'),

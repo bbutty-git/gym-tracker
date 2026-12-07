@@ -465,6 +465,9 @@
   }
   .ex-notes:focus { border-color: var(--pink); }
   .ex-notes::placeholder { color: var(--dimmer); }
+  .notes-label { font-size: 10.5px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--dimmer); margin: 2px 2px -4px; }
+  .ex-notes.lifter { border-color: rgba(76,201,240,.25); }
+  .ex-notes.lifter:focus { border-color: var(--cyan); }
   .set-rows { display: flex; flex-direction: column; gap: 8px; }
   .set-rows:empty { display: none; }
   /* ---------- supersets ---------- */
@@ -574,6 +577,9 @@
   .hist-chip.max { background: var(--pink-soft); border: 1px solid rgba(247,37,133,.4); color: var(--pink); }
   .hist-chip .tech-tag { font-size: 9px; font-weight: 800; color: var(--cyan); letter-spacing: .06em; }
   .hist-note { margin-top: 10px; font-size: 12px; font-weight: 500; color: var(--dimmer); font-style: italic; }
+  .hist-note b { font-style: normal; font-weight: 800; letter-spacing: .04em; font-size: 10px; text-transform: uppercase; margin-right: 4px; }
+  .hist-note.lifter { color: rgba(76,201,240,.85); }
+  .hist-note + .hist-note { margin-top: 4px; }
   .hist-comment { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); font-size: 13px; font-weight: 600; color: rgba(255,255,255,.85); line-height: 1.5; }
   /* review-screen add buttons */
   .add-set-btn { margin-top: 12px; width: 100%; background: transparent; border: 1px dashed rgba(247,37,133,.5); border-radius: 10px; padding: 12px; font: 700 13px Montserrat,sans-serif; color: var(--pink); cursor: pointer; min-height: 44px; display: flex; align-items: center; justify-content: center; transition: all 0.15s ease; }
@@ -848,7 +854,10 @@
         <div class="chip-row" id="pending-chips"></div>
       </div>
 
-      <textarea class="ex-notes" id="ex-notes" placeholder="Notes…" oninput="onNotesInput(0, this.value)"></textarea>
+      <div class="notes-label">Workout notes</div>
+      <textarea class="ex-notes" id="ex-notes" placeholder="Plan and form cues for this exercise…" oninput="onNotesInput(0, this.value)"></textarea>
+      <div class="notes-label">Lifter’s notes</div>
+      <textarea class="ex-notes lifter" id="ex-lifter" placeholder="Your notes: how it felt, seat setting, next time…" oninput="onLifterInput(0, this.value)"></textarea>
 
       <div id="ss-partners"></div>
     </div>
@@ -1230,7 +1239,7 @@ function repairStrandedDrafts(hist) {
     if (!drafts.length) return;
     w.exercises = w.exercises || [];
     drafts.forEach(d => {
-      w.exercises.push({ name: String(d.name || '').trim() || 'Unnamed exercise', notes: d.notes || '', sets: d.sets });
+      w.exercises.push({ name: String(d.name || '').trim() || 'Unnamed exercise', notes: d.notes || '', lifterNotes: d.lifterNotes || '', sets: d.sets });
       n += d.sets.length;
     });
     w.editedAt = Date.now();                // the repaired copy must win the next merge
@@ -1803,7 +1812,7 @@ function startWorkout() {
   store.active = workout;
   openLogScreen(true);
 }
-function newCurrent() { return { name: '', notes: '', sets: [], pending: newPending() }; }
+function newCurrent() { return { name: '', notes: '', lifterNotes: '', sets: [], pending: newPending() }; }
 function newPending() { return { type: 'working', max: false, extra: null, grip: null, brand: null, tempo: null }; }
 // Every new set is stamped with when it was logged (at, ms) and the rest before it
 // (rest, seconds). Rest comes from what you typed, else the rest clock, which restarts
@@ -1884,7 +1893,10 @@ function partnerBlockHtml(k) {
       <div class="set-extra" id="pending-extra-${k}"></div>
       <div class="chip-row" id="pending-chips-${k}"></div>
     </div>
-    <textarea class="ex-notes" id="ex-notes-${k}" placeholder="Notes…" oninput="onNotesInput(${k}, this.value)"></textarea>
+    <div class="notes-label">Workout notes</div>
+    <textarea class="ex-notes" id="ex-notes-${k}" placeholder="Plan and form cues for this exercise…" oninput="onNotesInput(${k}, this.value)"></textarea>
+    <div class="notes-label">Lifter’s notes</div>
+    <textarea class="ex-notes lifter" id="ex-lifter-${k}" placeholder="Your notes: how it felt, seat setting, next time…" oninput="onLifterInput(${k}, this.value)"></textarea>
   </div>`;
 }
 // what's typed (not yet logged) in each slot's entry row — survives a rebuild of the blocks
@@ -1906,6 +1918,7 @@ function renderPartnerBlocks(typed) {
     if (!p.pending) p.pending = newPending();
     sEl('ex-name', k).value = p.name || '';
     sEl('ex-notes', k).value = p.notes || '';
+    sEl('ex-lifter', k).value = p.lifterNotes || '';
     sEl('ex-clear', k).classList.toggle('show', !!p.name);
     const t = typed[k] || ['', ''];
     sEl('in-reps', k).value = t[0];
@@ -2229,12 +2242,12 @@ function plannedRunAt(start) {
   return n;
 }
 function nextPlannedRun() { return plannedRunAt(0); }
-const planSlotView = ex => JSON.stringify({ name: ex.name || '', notes: ex.notes || '', sets: ex.sets || [] });
+const planSlotView = ex => JSON.stringify({ name: ex.name || '', notes: ex.notes || '', lifterNotes: ex.lifterNotes || '', sets: ex.sets || [] });
 function loadPlannedAt(start) {
   const n = plannedRunAt(start);
   if (!n) return false;
   const taken = workout.plan.splice(start, n);
-  const slot = p => ({ po: p.po, name: p.name, notes: p.notes || '', sets: (p.sets || []).map(s => Object.assign({}, s)), pending: newPending() });
+  const slot = p => ({ po: p.po, name: p.name, notes: p.notes || '', lifterNotes: '', sets: (p.sets || []).map(s => Object.assign({}, s)), pending: newPending() });
   const run = taken.map(slot);
   workout.current = run[0];
   if (run.length > 1) workout.current.partners = run.slice(1);
@@ -2250,7 +2263,7 @@ function currentIsUntouchedPlan() {
   if (slots.length !== run.length) return false;
   if (slots.some((ex, k) => { const e = readEntry(k); return e && e.typed; })) return false;
   const field = (id, k, dflt) => { const el = sEl(id, k); return el ? el.value.trim() : (dflt || ''); };
-  return slots.every((ex, k) => planSlotView({ name: field('ex-name', k, ex.name), notes: field('ex-notes', k, ex.notes), sets: ex.sets }) ===
+  return slots.every((ex, k) => planSlotView({ name: field('ex-name', k, ex.name), notes: field('ex-notes', k, ex.notes), lifterNotes: field('ex-lifter', k, ex.lifterNotes), sets: ex.sets }) ===
     planSlotView({ name: run[k].name, notes: (run[k].notes || '').trim(), sets: run[k].sets }));
 }
 // Put the open card away before switching: an untouched planned exercise goes back into the
@@ -2490,6 +2503,7 @@ function renderExerciseCard() {
   nameInput.value = workout.current.name || '';
   document.getElementById('ex-clear').classList.toggle('show', !!nameInput.value);
   document.getElementById('ex-notes').value = workout.current.notes || '';
+  document.getElementById('ex-lifter').value = workout.current.lifterNotes || '';
   document.getElementById('in-reps').value = '';
   document.getElementById('in-weight').value = '';
   document.getElementById('ac-list').classList.remove('open');
@@ -2803,6 +2817,7 @@ function logSet(k = 0) {
   ex.sets.push(setFromPending(reps, weight, p));
   ex.pending = newPending();
   ex.notes = sEl('ex-notes', k).value.trim();
+  ex.lifterNotes = sEl('ex-lifter', k).value.trim();
   store.active = workout;
   // the row goes back to empty — renderSetRows() re-offers these numbers as the
   // placeholder, so the next set is still one tap away without looking pending
@@ -2878,6 +2893,8 @@ function captureCurrent() {
     const nameEl = sEl('ex-name', k), notesEl = sEl('ex-notes', k);
     if (nameEl) ex.name = nameEl.value.trim();
     if (notesEl) ex.notes = notesEl.value.trim();
+    const lifterEl = sEl('ex-lifter', k);
+    if (lifterEl) ex.lifterNotes = lifterEl.value.trim();
   });
 }
 
@@ -2906,7 +2923,7 @@ function blockOnUnnamedSets() {
 function commitCurrentIntoList(alreadyCaptured) {
   if (!alreadyCaptured) captureCurrent();
   const filed = slotList().filter(ex => ex.name && ex.sets.length)
-    .map(ex => Object.assign({ name: ex.name, notes: ex.notes, sets: ex.sets }, ex.po != null ? { po: ex.po } : {}));
+    .map(ex => Object.assign({ name: ex.name, notes: ex.notes, lifterNotes: ex.lifterNotes || '', sets: ex.sets }, ex.po != null ? { po: ex.po } : {}));
   if (!filed.length) return false;
   if (filed.length > 1) {
     const id = workout.current.superset || newSupersetId();   // keep the id when re-filing an edited superset
@@ -2957,7 +2974,7 @@ function goToExercise(i) {
   if (idx === -1) return;
   const [start, len] = supersetRange(workout.exercises, idx);
   const group = workout.exercises.splice(start, len);
-  const asSlot = ex => Object.assign({ name: ex.name, notes: ex.notes || '', sets: ex.sets, pending: newPending() }, ex.po != null ? { po: ex.po } : {});
+  const asSlot = ex => Object.assign({ name: ex.name, notes: ex.notes || '', lifterNotes: ex.lifterNotes || '', sets: ex.sets, pending: newPending() }, ex.po != null ? { po: ex.po } : {});
   workout.currentIdx = start;
   workout.current = asSlot(group[0]);
   if (group.length > 1) {
@@ -3370,7 +3387,7 @@ function openPerf() {
       return `<div class="hist-card">
         <div class="hd"><div class="d">${escapeHtml(fmtMed(w))}</div><div class="m">${ex.sets.length} set${ex.sets.length !== 1 ? 's' : ''} · ${Math.round(vol).toLocaleString()} ${u}</div></div>
         <div class="hist-chips">${ex.sets.map(setChipHtml).join('')}</div>
-        ${ex.notes ? `<div class="hist-note">“${escapeHtml(ex.notes)}”</div>` : ''}
+        ${exNotesHtml(ex)}
       </div>`;
     }).join('') + '</div>';
 
@@ -3425,7 +3442,7 @@ function renderSummary() {
         ${ex.sets.map((s, i) => setRowHtml(s, 'x' + e + '_' + i, i + 1)).join('')}
       </div>
       <button class="add-set-btn" onclick="addSetToExercise(${e})">+ Add set</button>
-      ${ex.notes ? `<div class="hist-note">“${escapeHtml(ex.notes)}”</div>` : ''}
+      ${exNotesHtml(ex)}
     </div>`;
   };
   document.getElementById('summary-cards').innerHTML = supersetRuns(w.exercises).map(r => {
@@ -3551,7 +3568,8 @@ function formatWorkoutText(w) {
       const tags = tagsString(s);
       out += '  Set ' + (i + 1) + ': ' + s.weight + u + ' × ' + s.reps + (tags ? '  [' + tags + ']' : '') + '\n';
     });
-    if (ex.notes) out += '  “' + ex.notes + '”\n';
+    if (ex.notes) out += '  Workout notes: ' + ex.notes + '\n';
+    if (ex.lifterNotes) out += '  Lifter’s notes: ' + ex.lifterNotes + '\n';
     out += '\n';
   });
   if (w.comment && w.comment.trim()) out += 'Comment: ' + w.comment.trim() + '\n';
@@ -3592,7 +3610,7 @@ function renderHistory() {
           <div class="hist-ex">
             <div class="exn">${escapeHtml(ex.name)}</div>
             <div class="hist-chips">${ex.sets.map(setChipHtml).join('')}</div>
-            ${ex.notes ? `<div class="hist-note">“${escapeHtml(ex.notes)}”</div>` : ''}
+            ${exNotesHtml(ex)}
           </div>`).join('');
         return r.id ? `<div class="hist-ss"><div class="ss-label">SUPERSET</div>${exs}</div>` : exs;
       }).join('')}
@@ -4131,14 +4149,14 @@ function downloadFile(name, mime, content) {
 function csvCell(v) { v = v == null ? '' : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
 function exportCSV() {
   const u = unit();
-  const rows = [['Date', 'Workout Type', 'Body Parts', 'Exercise', 'Set', 'Weight (' + u + ')', 'Reps', 'Tags', 'Notes', 'Volume', 'Workout Comment', 'Superset']];
+  const rows = [['Date', 'Workout Type', 'Body Parts', 'Exercise', 'Set', 'Weight (' + u + ')', 'Reps', 'Tags', 'Workout Notes', 'Lifter Notes', 'Volume', 'Workout Comment', 'Superset']];
   store.history.slice().reverse().forEach(w => {
     const bp = (w.bodyParts || []).join(', ');
     let firstRow = true;
     const ssNo = supersetNumbers(w.exercises);
     w.exercises.forEach((ex, e) => ex.sets.forEach((s, i) => {
       const vol = (parseFloat(s.weight) || 0) * (parseInt(s.reps) || 0);
-      rows.push([fmtLong(w.dateISO), w.type || '', bp, ex.name, i + 1, s.weight, s.reps, tagsString(s), i === 0 ? (ex.notes || '') : '', vol, firstRow ? (w.comment || '') : '', ssNo[e] || '']);
+      rows.push([fmtLong(w.dateISO), w.type || '', bp, ex.name, i + 1, s.weight, s.reps, tagsString(s), i === 0 ? (ex.notes || '') : '', i === 0 ? (ex.lifterNotes || '') : '', vol, firstRow ? (w.comment || '') : '', ssNo[e] || '']);
       firstRow = false;
     }));
   });
@@ -4161,7 +4179,8 @@ function exportDoc() {
         body += '<li>Set ' + (i + 1) + ': ' + escapeHtml(String(s.weight)) + u + ' &times; ' + escapeHtml(String(s.reps)) + (tags ? '  [' + escapeHtml(tags) + ']' : '') + '</li>';
       });
       body += '</ul>';
-      if (ex.notes) body += '<p><i>&ldquo;' + escapeHtml(ex.notes) + '&rdquo;</i></p>';
+      if (ex.notes) body += '<p><i>Workout notes: ' + escapeHtml(ex.notes) + '</i></p>';
+      if (ex.lifterNotes) body += '<p><i>Lifter&rsquo;s notes: ' + escapeHtml(ex.lifterNotes) + '</i></p>';
     });
     if (w.comment && w.comment.trim()) body += '<p><b>Comment:</b> ' + escapeHtml(w.comment.trim()) + '</p>';
   });
@@ -4231,6 +4250,15 @@ function onExNameKey(e, k) {
   if (first && box.classList.contains('open')) pickExercise(first.dataset.name, k);
   else if (v) pickExercise(v, k);
   else { box.classList.remove('open'); sEl('in-reps', k).focus(); }
+}
+function onLifterInput(k, v) {
+  const ex = workout && workout.current && slotEx(k);
+  if (ex) { ex.lifterNotes = v; store.active = workout; }
+}
+// an exercise's two notes, labelled, for history, review and the performance sheet
+function exNotesHtml(ex) {
+  return (ex.notes ? `<div class="hist-note"><b>Workout notes</b>${escapeHtml(ex.notes)}</div>` : '') +
+    (ex.lifterNotes ? `<div class="hist-note lifter"><b>Lifter’s notes</b>${escapeHtml(ex.lifterNotes)}</div>` : '');
 }
 function onNotesInput(k, v) {
   const ex = workout && workout.current && slotEx(k);
