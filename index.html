@@ -1111,6 +1111,19 @@
   </div>
 </div>
 
+<!-- ============ LEFTOVER PLANNED EXERCISES (on Complete workout) ============ -->
+<div class="modal-backdrop confirm-backdrop" id="leftover-modal" onclick="if(event.target===this)closeLeftover()">
+  <div class="confirm-card">
+    <div class="section-label">Did you do these?</div>
+    <div class="modal-sub" style="margin:6px 0 0;">These are from the loaded workout but weren’t logged. Tap the ones you did and they’re saved with their sets as planned (you can edit them on the next screen).</div>
+    <div id="leftover-pills" class="bp-pills" style="margin:12px 0 14px;"></div>
+    <div style="display:flex;gap:10px;">
+      <button class="btn-outline" style="flex:1;" onclick="closeLeftover()">Back</button>
+      <button class="btn-primary" style="flex:1;" id="leftover-ok" onclick="confirmLeftover()">Continue</button>
+    </div>
+  </div>
+</div>
+
 <!-- ============ MISSING INFO PROMPT ============ -->
 <div class="modal-backdrop confirm-backdrop" id="missing-modal" onclick="if(event.target===this)closeMissing()">
   <div class="confirm-card">
@@ -2272,6 +2285,9 @@ function currentIsUntouchedPlan() {
 function parkCurrent() {
   if (editingKey) saveEditSet();
   if (currentIsUntouchedPlan()) {
+    // remember it was opened: if the workout is finished without coming back to it,
+    // Complete workout offers it as done (you may well have done it exactly as planned)
+    workout.current.planRun.forEach(p => { p.opened = true; });
     workout.plan = [...workout.plan, ...workout.current.planRun].sort((a, b) => (a.po || 0) - (b.po || 0));
     workout.current = newCurrent();
     return true;
@@ -2994,6 +3010,62 @@ function completeWorkout() {
   captureCurrent();
   if (blockOnUnnamedSets()) return;    // never leave the log screen holding unfiled sets
   commitCurrentIntoList(true);         // files it back in place if you'd gone back to an earlier one
+  // Planned exercises still in the queue are dropped when the workout is recorded. One you
+  // jumped away from without changing anything (done exactly as planned) sits there too, so
+  // ask before it vanishes instead of guessing.
+  if (workout.plan && workout.plan.length) { openLeftover(); return; }
+  finishComplete();
+}
+// what's left of the loaded workout, one entry per exercise or superset
+let leftoverPick = null;
+function leftoverRuns() {
+  const plan = (workout && workout.plan) || [];
+  const runs = [];
+  for (let i = 0; i < plan.length; ) { const n = plannedRunAt(i) || 1; runs.push(plan.slice(i, i + n)); i += n; }
+  return runs;
+}
+function openLeftover() {
+  const runs = leftoverRuns();
+  // pre-pick the ones you opened; ones never opened were most likely skipped
+  leftoverPick = runs.map(r => r.some(p => p.opened));
+  renderLeftover();
+  document.getElementById('leftover-modal').classList.add('open');
+}
+function renderLeftover() {
+  const runs = leftoverRuns();
+  document.getElementById('leftover-pills').innerHTML = runs.map((r, i) =>
+    `<button class="bp-pill${leftoverPick[i] ? ' on' : ''}" onclick="toggleLeftover(${i})">${leftoverPick[i] ? '✓ ' : ''}${escapeHtml(r.map(p => p.name).join(' + '))}</button>`).join('');
+  const n = leftoverPick.filter(Boolean).length;
+  document.getElementById('leftover-ok').textContent = n ? 'Add ' + n + ' & continue' : 'Skip them';
+}
+function toggleLeftover(i) { leftoverPick[i] = !leftoverPick[i]; renderLeftover(); }
+function closeLeftover() {
+  document.getElementById('leftover-modal').classList.remove('open');
+  leftoverPick = null;
+  // the open card was filed on the way in: put the next planned one up so the log screen isn't blank
+  if (workout && workout.current && !slotList().some(ex => ex.name || ex.sets.length)) loadNextPlanned();
+  store.active = workout;
+  renderExerciseCard();
+}
+function confirmLeftover() {
+  const runs = leftoverRuns();
+  const pick = leftoverPick || [];
+  document.getElementById('leftover-modal').classList.remove('open');
+  leftoverPick = null;
+  runs.forEach((run, i) => {
+    if (!pick[i]) return;
+    const filed = run.map(p => Object.assign({ name: p.name, notes: p.notes || '', lifterNotes: '', sets: (p.sets || []).map(s => Object.assign({}, s)) }, p.po != null ? { po: p.po } : {}));
+    if (filed.length > 1) { const id = newSupersetId(); filed.forEach(ex => { ex.superset = id; }); }
+    // keep the loaded workout's order: in front of the first logged exercise planned after it
+    const po = run[0].po;
+    let at = po == null ? -1 : workout.exercises.findIndex(ex => ex.po != null && ex.po > po);
+    if (at === -1) at = workout.exercises.length;
+    workout.exercises.splice(at, 0, ...filed);
+    workout.plan = workout.plan.filter(p => !run.includes(p));
+  });
+  finishComplete();
+}
+function finishComplete() {
   if (!workout.exercises.length) {
     toast('Nothing logged yet');
     return;
