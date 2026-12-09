@@ -1115,7 +1115,7 @@
 <div class="modal-backdrop confirm-backdrop" id="leftover-modal" onclick="if(event.target===this)closeLeftover()">
   <div class="confirm-card">
     <div class="section-label">Did you do these?</div>
-    <div class="modal-sub" style="margin:6px 0 0;">These are from the loaded workout but weren’t logged. Tap the ones you did and they’re saved with their sets as planned (you can edit them on the next screen).</div>
+    <div class="modal-sub" style="margin:6px 0 0;">These are from the loaded workout but weren’t logged. They’re saved with their sets as planned unless you untick them. Untick any you skipped (you can edit the rest on the next screen).</div>
     <div id="leftover-pills" class="bp-pills" style="margin:12px 0 14px;"></div>
     <div style="display:flex;gap:10px;">
       <button class="btn-outline" style="flex:1;" onclick="closeLeftover()">Back</button>
@@ -3026,8 +3026,9 @@ function leftoverRuns() {
 }
 function openLeftover() {
   const runs = leftoverRuns();
-  // pre-pick the ones you opened; ones never opened were most likely skipped
-  leftoverPick = runs.map(r => r.some(p => p.opened));
+  // pre-pick them all: an exercise you knew by heart may never have been opened, so
+  // leaving it out by default loses it; untick the ones you actually skipped
+  leftoverPick = runs.map(() => true);
   renderLeftover();
   document.getElementById('leftover-modal').classList.add('open');
 }
