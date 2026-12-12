@@ -1828,8 +1828,8 @@ function startWorkout() {
 function newCurrent() { return { name: '', notes: '', lifterNotes: '', sets: [], pending: newPending() }; }
 function newPending() { return { type: 'working', max: false, extra: null, grip: null, brand: null, tempo: null }; }
 // Every new set is stamped with when it was logged (at, ms) and the rest before it
-// (rest, seconds). Rest comes from what you typed, else the rest clock, which restarts
-// on every logged set and can be paused/resumed. Over REST_MAX_SEC isn't rest, so null.
+// (rest, seconds). Rest comes from what you typed, else the rest clock. The clock only
+// runs when you press ▶ (never on its own); logging a set clears it back to 0:00, stopped. Over REST_MAX_SEC isn't rest, so null.
 const REST_MAX_SEC = 15 * 60;
 function setFromPending(reps, weight, p) {
   const now = Date.now();
@@ -1839,7 +1839,7 @@ function setFromPending(reps, weight, p) {
     const el = Math.round(restElapsed());
     rest = el > 0 && el <= REST_MAX_SEC ? el : null;
   }
-  if (workout && editingHistoryIdx === null) { restUnlockAudio(); restRestart(); }   // the clock starts over for the next set
+  if (workout && editingHistoryIdx === null) { restUnlockAudio(); restReset(); }   // back to 0:00, stopped: press ▶ to time the next rest
   return { reps, weight, type: p.type, max: p.max, extra: p.extra, grip: p.grip || null, tempo: p.tempo || null, brand: p.brand || null,
     rir: parseRir(p.rir), at: now, rest };
 }
@@ -2602,7 +2602,8 @@ function restElapsed() {
   return (c.held || 0) + (c.since ? (Date.now() - c.since) / 1000 : 0);
 }
 function restRunning() { return !!(workout && workout.restClock && workout.restClock.since); }
-function restRestart() { workout.restClock = { since: Date.now(), held: 0 }; setTimeout(renderRest, 0); }
+// clear the clock to 0:00 and leave it stopped; only the ▶ button (toggleRest) starts it
+function restReset() { workout.restClock = { since: null, held: 0 }; setTimeout(renderRest, 0); }
 // The rest to aim for now: the next pre-filled set not done yet, else the last set's target.
 function currentRestTarget() {
   const slots = slotList();
@@ -2780,7 +2781,7 @@ function saveEditSet() {
     if (src.rest != null) ctx.set.rest = parseRest(src.rest);
   }
   // A pre-filled set from a loaded workout has no `at` until you save it here: that
-  // save is "done", so it gets the rest clock (unless you typed one) and the clock restarts.
+  // save is "done", so it gets the rest clock (unless you typed one) and the clock resets, stopped.
   if (ctx.set.at == null && ctx.exIdx === undefined && workout && workout.current && editingHistoryIdx === null) {
     if (ctx.set.rest == null) {
       const el = Math.round(restElapsed());
@@ -2788,7 +2789,7 @@ function saveEditSet() {
     }
     ctx.set.at = Date.now();
     restUnlockAudio();
-    restRestart();
+    restReset();
   }
   editingKey = null;
   setEditDraft = null;
