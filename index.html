@@ -2268,6 +2268,20 @@ function loadPlannedAt(start) {
   return true;
 }
 function loadNextPlanned() { return loadPlannedAt(0); }
+// where the open card sits in the loaded workout (null for one you typed in yourself)
+function currentPo() {
+  const p = slotList().map(ex => ex.po).filter(v => v != null);
+  return p.length ? Math.max(...p) : null;
+}
+// Next exercise moves *forward*: the first planned exercise after the one you just did.
+// Exercises left behind (jumped past in the top row) sit earlier in workout.plan, and
+// taking plan[0] sent you back to them. Only once nothing is left ahead does it wrap round.
+function loadPlannedAfter(po) {
+  const plan = (workout && workout.plan) || [];
+  let at = po == null ? -1 : plan.findIndex(p => p.po != null && p.po > po);
+  if (at === -1) at = 0;
+  return loadPlannedAt(at);
+}
 // the open card came from the plan and nothing on it was changed
 function currentIsUntouchedPlan() {
   const run = workout && workout.current && workout.current.planRun;
@@ -2962,8 +2976,9 @@ function nextExercise() {
     return;
   }
   const label = ready.map(ex => ex.name).join(' + ');
+  const fromPo = currentPo();
   commitCurrentIntoList(true);
-  const fromPlan = loadNextPlanned();      // a loaded plan feeds the next exercise automatically
+  const fromPlan = loadPlannedAfter(fromPo);   // a loaded plan feeds the next exercise automatically
   store.active = workout;
   renderExerciseCard();
   toast(label + ' saved ✓');
