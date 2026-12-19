@@ -42,7 +42,7 @@ export interface GymSet {
   at?: number;
   /** Seconds of rest before this set (since the previous set logged in the workout). */
   rest?: number | null;
-  /** Planned rest before this set, in seconds (from a saved workout). The app's rest clock alerts at it. */
+  /** Planned rest before this set, in seconds (from a saved workout). Shown as the placeholder in the Rest box. */
   restTarget?: number;
   /** Planned RIR, e.g. "2" or "1–2" (from a saved workout). Shown greyed in the app's RIR field. */
   rirTarget?: string;

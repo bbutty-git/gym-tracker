@@ -394,10 +394,7 @@
   .set-tag.brand { color: #64C896; background: rgba(100,200,150,.1); border-color: rgba(100,200,150,.3); }
   .set-tag.rir { color: var(--pink); background: var(--pink-soft); border-color: var(--pink-line); }
   .set-tag.target { color: var(--dimmer); background: transparent; border-color: rgba(255,255,255,.12); border-style: dashed; }
-  .set-extra input.go { border-color: rgba(100,200,150,.6); background: rgba(100,200,150,.12); }
-  .set-extra input.go::placeholder { color: #64C896; opacity: 1; }
   .set-tag.rest { color: var(--dim); background: rgba(255,255,255,.05); border-color: rgba(255,255,255,.14); }
-  .lift-lock-rest { font-size: 40px; font-weight: 800; font-variant-numeric: tabular-nums; min-height: 0; }
   /* RIR + rest: optional fields under each set, fill in only if you want */
   .set-extra { display: flex; align-items: center; gap: 6px; min-width: 0; }
   .set-extra .xl { flex-shrink: 0; font-size: 9px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
@@ -410,13 +407,7 @@
   .set-extra input::placeholder { color: var(--dimmer); }
   .set-extra .x-rir { width: 46px; flex: 0 0 46px; }
   .set-extra .x-rest { width: 66px; flex: 0 0 66px; }
-  .set-extra .x-rest.running::placeholder { color: var(--text); opacity: .75; }
   .set-extra .gap { width: 6px; flex-shrink: 0; }
-  .rest-btn {
-    flex-shrink: 0; width: 36px; height: 36px; border-radius: 9px; border: 1px solid rgba(255,255,255,.15);
-    background: transparent; color: var(--text); font-size: 17px; line-height: 1; cursor: pointer; display: grid; place-items: center;
-  }
-  .rest-btn:active { background: rgba(255,255,255,.08); }
   .rest-all {
     margin-left: auto; flex-shrink: 0; height: 36px; padding: 0 8px; border: none; border-radius: 8px; background: none;
     color: var(--pink); font: 700 11.5px Montserrat, sans-serif; white-space: nowrap; cursor: pointer;
@@ -1141,7 +1132,6 @@
     <div class="lift-lock-icon">🔒</div>
     <div class="lift-lock-title">Screen locked</div>
     <div class="lift-lock-ex" id="lift-lock-ex"></div>
-    <div class="lift-lock-rest" id="lift-lock-rest"></div>
     <div class="lift-lock-sub">Buttons are disabled and the screen won't sleep. Safe to pocket.</div>
     <button class="lift-unlock" id="lift-unlock" onclick="unlockTap(event)">
       <span class="lift-unlock-label">Double-tap to unlock</span>
@@ -1362,7 +1352,6 @@ function showScreen(name) {
   if (name === 'home') renderHome();
   if (name === 'settings') renderSettings();
   if (name === 'history') renderHistory();
-  renderRest();
 }
 function goHome() { showScreen('home'); }
 
@@ -1828,20 +1817,10 @@ function startWorkout() {
 function newCurrent() { return { name: '', notes: '', lifterNotes: '', sets: [], pending: newPending() }; }
 function newPending() { return { type: 'working', max: false, extra: null, grip: null, brand: null, tempo: null }; }
 // Every new set is stamped with when it was logged (at, ms) and the rest before it
-// (rest, seconds). Rest comes from what you typed, else the rest clock, which restarts
-// on every logged set and can be paused/resumed. Over REST_MAX_SEC isn't rest, so null.
-const REST_MAX_SEC = 15 * 60;
+// (rest, seconds), which is only ever what you typed. There's no rest clock.
 function setFromPending(reps, weight, p) {
-  const now = Date.now();
-  // rest: what you typed wins; otherwise whatever the rest clock shows (if it ran)
-  let rest = parseRest(p.rest);
-  if (rest == null) {
-    const el = Math.round(restElapsed());
-    rest = el > 0 && el <= REST_MAX_SEC ? el : null;
-  }
-  if (workout && editingHistoryIdx === null) { restUnlockAudio(); restRestart(); }   // the clock starts over for the next set
   return { reps, weight, type: p.type, max: p.max, extra: p.extra, grip: p.grip || null, tempo: p.tempo || null, brand: p.brand || null,
-    rir: parseRir(p.rir), at: now, rest };
+    rir: parseRir(p.rir), at: Date.now(), rest: parseRest(p.rest) };
 }
 
 /* ================= supersets ================= */
@@ -2581,12 +2560,13 @@ function pendingExtraHtml(k) {
   const ex = slotEx(k), p = ex.pending || {};
   const prev = ex.sets[ex.sets.length - 1];
   const rirPh = (prev && prev.rirTarget) || '—';
+  // like RIR, a planned rest target shows as the placeholder; you type what you actually rested
+  const restT = workout && editingHistoryIdx === null ? currentRestTarget() : 0;
   return `<span class="xl">RIR</span><input class="x-rir" id="in-rir${k ? '-' + k : ''}" type="text" inputmode="numeric" placeholder="${escapeAttr(rirPh)}"
       value="${escapeAttr(p.rir == null ? '' : String(p.rir))}" oninput="onPendingExtra(${k}, 'rir', this.value)" aria-label="Reps in reserve">
-    <span class="gap"></span><span class="xl" id="rest-label${k ? '-' + k : ''}">Rest</span>
-    <input class="x-rest" id="in-rest${k ? '-' + k : ''}" type="text" inputmode="text" placeholder="0:00"
-      value="${escapeAttr(p.rest || '')}" oninput="onPendingExtra(${k}, 'rest', this.value)" aria-label="Rest before this set (m:ss)">
-    <button class="rest-btn" id="rest-btn${k ? '-' + k : ''}" onclick="toggleRest()" aria-label="Start or pause the rest clock">▶</button>`;
+    <span class="gap"></span><span class="xl">Rest</span>
+    <input class="x-rest" id="in-rest${k ? '-' + k : ''}" type="text" inputmode="text" placeholder="${restT ? fmtRest(restT) : '0:00'}"
+      value="${escapeAttr(p.rest || '')}" oninput="onPendingExtra(${k}, 'rest', this.value)" aria-label="Rest before this set (m:ss)">`;
 }
 function onPendingExtra(k, field, v) {
   const ex = slotEx(k);
@@ -2595,74 +2575,12 @@ function onPendingExtra(k, field, v) {
   ex.pending[field] = v.trim();
   persistDraft();
 }
-/* rest clock: one per workout. workout.restClock = { since: ms while running, held: seconds banked } */
-function restElapsed() {
-  const c = workout && workout.restClock;
-  if (!c) return 0;
-  return (c.held || 0) + (c.since ? (Date.now() - c.since) / 1000 : 0);
-}
-function restRunning() { return !!(workout && workout.restClock && workout.restClock.since); }
-function restRestart() { workout.restClock = { since: Date.now(), held: 0 }; setTimeout(renderRest, 0); }
 // The rest to aim for now: the next pre-filled set not done yet, else the last set's target.
 function currentRestTarget() {
   const slots = slotList();
   for (const ex of slots) for (const x of ex.sets) if (x.at == null && x.restTarget) return x.restTarget;
   for (const ex of slots) { const last = ex.sets[ex.sets.length - 1]; if (last && last.restTarget) return last.restTarget; }
   return 0;
-}
-let restAudio = null;
-// must run from a tap, or iOS won't let the beep play later
-function restUnlockAudio() {
-  try {
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (!restAudio && AC) restAudio = new AC();
-    if (restAudio && restAudio.state === 'suspended') restAudio.resume();
-  } catch (e) { restAudio = null; }
-}
-function restAlert() {
-  try { if (navigator.vibrate) navigator.vibrate([250, 120, 250]); } catch (e) {}
-  try {
-    if (!restAudio) return;
-    const t0 = restAudio.currentTime;
-    [0, 0.22].forEach(d => {
-      const o = restAudio.createOscillator(), g = restAudio.createGain();
-      o.frequency.value = 880; o.connect(g); g.connect(restAudio.destination);
-      g.gain.setValueAtTime(0.0001, t0 + d);
-      g.gain.exponentialRampToValueAtTime(0.4, t0 + d + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.0001, t0 + d + 0.18);
-      o.start(t0 + d); o.stop(t0 + d + 0.2);
-    });
-  } catch (e) {}
-}
-function toggleRest() {
-  if (!workout) return;
-  const el = restElapsed();
-  restUnlockAudio();
-  const alerted = !!(workout.restClock && workout.restClock.alerted);
-  workout.restClock = restRunning() ? { since: null, held: el, alerted } : { since: Date.now(), held: el, alerted };
-  persistDraft();
-  renderRest();
-}
-let restTick = null;
-// the clock shows as the rest field's placeholder (like reps/weight do), so typing a value overrides it
-function renderRest() {
-  const onLog = document.getElementById('screen-log').classList.contains('active');
-  const live = onLog && workout && workout.current && editingHistoryIdx === null;
-  const el = live ? restElapsed() : 0, run = live && restRunning();
-  const txt = fmtRest(el);
-  const target = live ? currentRestTarget() : 0;
-  const go = !!(target && workout.restClock && el >= target);
-  if (go && run && !workout.restClock.alerted) { workout.restClock.alerted = true; persistDraft(); restAlert(); }
-  if (live) slotList().forEach((_, k) => {
-    const inp = sEl('in-rest', k), btn = sEl('rest-btn', k), lab = sEl('rest-label', k);
-    if (inp) { inp.placeholder = txt; inp.classList.toggle('running', run); inp.classList.toggle('go', go); }
-    if (btn) btn.textContent = run ? '⏸' : '▶';
-    if (lab) lab.textContent = target ? 'Rest / ' + fmtRest(target) : 'Rest';
-  });
-  const lockEl = document.getElementById('lift-lock-rest');
-  if (lockEl) lockEl.textContent = live && (run || el > 0) ? fmtRest(el) : '';
-  if (run && !restTick) restTick = setInterval(renderRest, 1000);
-  if (!run && restTick) { clearInterval(restTick); restTick = null; }
 }
 // copy one set's rest to every set of that exercise
 function applyRestToAll(key) {
@@ -2779,16 +2697,9 @@ function saveEditSet() {
     if (src.rir != null) ctx.set.rir = parseRir(src.rir);
     if (src.rest != null) ctx.set.rest = parseRest(src.rest);
   }
-  // A pre-filled set from a loaded workout has no `at` until you save it here: that
-  // save is "done", so it gets the rest clock (unless you typed one) and the clock restarts.
+  // A pre-filled set from a loaded workout has no `at` until you save it here: that save is "done"
   if (ctx.set.at == null && ctx.exIdx === undefined && workout && workout.current && editingHistoryIdx === null) {
-    if (ctx.set.rest == null) {
-      const el = Math.round(restElapsed());
-      ctx.set.rest = workout.restClock && el > 0 && el <= REST_MAX_SEC ? el : null;
-    }
     ctx.set.at = Date.now();
-    restUnlockAudio();
-    restRestart();
   }
   editingKey = null;
   setEditDraft = null;
@@ -2817,7 +2728,6 @@ function renderSetRows() {
       `<button class="entry-clear" onclick="clearEntry(${k})" title="Clear this set">Clear</button>`;
     renderEntryPlaceholders(k);
   });
-  renderRest();
 }
 
 function logSet(k = 0) {
@@ -3103,7 +3013,7 @@ function recordWorkout(force) {
   delete workout.plan;             // any unused planned exercises aren't part of the record
   delete workout.currentIdx;       // "went back to an earlier exercise" is a live-session concept only
   delete workout.fromPlan;
-  delete workout.restClock;        // the rest clock is live-session only; each set keeps its own rest
+  delete workout.restClock;        // left over from the old rest clock in drafts started before it was removed
   workout.exercises.forEach(ex => { delete ex.po; });   // plan position only orders the live top row
 
   if (editingHistoryIdx !== null) {

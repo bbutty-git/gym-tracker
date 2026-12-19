@@ -52,7 +52,7 @@ const setInput = z.object({
   restTarget: z
     .union([z.number(), z.string()])
     .nullish()
-    .describe('Planned rest before this set: seconds (90) or "m:ss" ("1:30"). In a saved workout the app rest clock beeps at it.'),
+    .describe('Planned rest before this set: seconds (90) or "m:ss" ("1:30"). In a saved workout the app shows it as the placeholder in the Rest box.'),
   rirTarget: z
     .union([z.number(), z.string()])
     .nullish()
@@ -472,7 +472,7 @@ export function buildServer(session: Session): McpServer {
         'Save a prefilled workout the user will do later. It shows up in the app under Load a workout ' +
         '(the app syncs when that sheet opens); loading it prefills every exercise, set and note, and ' +
         'the user can still change anything. Give each set a restTarget (rest before it) and rirTarget; ' +
-        'the app shows them greyed and beeps when the rest clock reaches restTarget. Form cues go in notes (the app\'s Workout notes); leave lifterNotes for the user. ' +
+        'the app shows them greyed with restTarget as the rest placeholder. Form cues go in notes (the app\'s Workout notes); leave lifterNotes for the user. ' +
         'Reuse the user\'s existing exercise names (check exercise_history or list_workouts) so stats line up.',
       inputSchema: {
         name: z.string().trim().min(1).max(60).describe('Short name shown in the app, e.g. "Push day, Thu".'),
