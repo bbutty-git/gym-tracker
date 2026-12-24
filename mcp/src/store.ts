@@ -55,7 +55,6 @@ export async function mutateState(
 ): Promise<GymState> {
   const state = await readState(sb, userId);
   const next = fn(state) || state;
-  next.history = next.history.slice(0, 200); // the app caps history at 200
   await writeState(sb, userId, next);
   return next;
 }
