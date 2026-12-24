@@ -1537,11 +1537,18 @@ function normBwLog(s) {
 
 let workout = null;         // active workout object (or a history workout while editing it)
 let finishedWorkout = null; // shown on summary
-let homeDateISO = todayISO();
+// A date picked on the home screen for the next workout. It only counts on the day it was
+// picked: an installed app can stay open for days, and a remembered date would go stale.
+let homePick = null;        // { iso, on } or null for "today"
+function homeDateISO() { return homePick && homePick.on === todayISO() ? homePick.iso : todayISO(); }
 let editingHistoryIdx = null; // non-null while the review screen is editing a past workout
 
 // while editing history, the workout global must NOT overwrite the real in-progress draft
-function persistDraft() { if (editingHistoryIdx === null) store.active = workout; }
+function persistDraft() {
+  if (editingHistoryIdx !== null) return;
+  if (!document.getElementById('screen-summary').classList.contains('active')) syncSession(workout);
+  store.active = workout;
+}
 
 function unit() { return store.settings.unit || 'lbs'; }
 
@@ -1612,8 +1619,9 @@ function renderHome() {
   document.getElementById('greet-day').textContent = now.toLocaleDateString('en-US', { weekday: 'long' });
 
   const active = store.active;
-  document.getElementById('home-date-label').textContent = fmtLong(active ? active.dateISO : homeDateISO);
-  document.getElementById('home-date-input').value = active ? active.dateISO : homeDateISO;
+  if (active && active.exercises) syncSession(active);
+  document.getElementById('home-date-label').textContent = fmtLong(active ? active.dateISO : homeDateISO());
+  document.getElementById('home-date-input').value = active ? active.dateISO : homeDateISO();
 
   if (active) {
     document.getElementById('start-title').textContent = 'Resume workout';
@@ -1630,8 +1638,8 @@ function renderHome() {
 function changeHomeDate(iso) {
   if (!iso) return;
   const active = store.active;
-  if (active) { active.dateISO = iso; store.active = active; }
-  else homeDateISO = iso;
+  if (active) { active.dateISO = iso; active.datePicked = true; store.active = active; }
+  else homePick = iso === todayISO() ? null : { iso, on: todayISO() };
   renderHome();
 }
 
@@ -2003,6 +2011,102 @@ function renderBodyPartRecency() {
   }).join('');
 }
 
+/* ---------- when the workout really happened ---------- */
+// A workout is often loaded the night before and sometimes completed the next day, so its
+// date, start and length come from when sets were done (`at`), not from those two taps.
+// `marks` are the times you tapped Next exercise or Complete workout, for when you don't tick.
+const MAX_SESSION_MS = 4 * 36e5;    // nothing longer is recorded as a duration
+const SESSION_GAP_MS = 3 * 36e5;    // a longer break than this is a different sitting
+const MIN_SPAN_MS = 5 * 6e4;        // ticks closer together than this were ticked in one go
+function newSession() {
+  const now = Date.now(), iso = homeDateISO();
+  return Object.assign({ dateISO: iso, startedAt: now, loadedAt: now, marks: [] }, iso !== todayISO() ? { datePicked: true } : {});
+}
+function sessionSets(w) {
+  const cur = w.current ? [w.current, ...(w.current.partners || [])] : [];
+  return [...(w.exercises || []), ...cur].flatMap(ex => ex.sets || []);
+}
+// The sitting the workout was done in: the group of ticks and marks with the most activity,
+// so a weight changed the night before, or a late Complete tap, doesn't move it.
+function findSitting(w) {
+  const ticks = sessionSets(w).map(s => s.at).filter(Boolean);
+  const times = [...ticks, ...(w.marks || [])].sort((a, b) => a - b);
+  if (!times.length) return null;
+  const groups = [];
+  times.forEach(t => {
+    const g = groups[groups.length - 1];
+    if (g && t - g[g.length - 1] <= SESSION_GAP_MS) g.push(t); else groups.push([t]);
+  });
+  const minutes = g => new Set(g.map(t => Math.floor(t / 6e4))).size;   // "Tick all" counts once
+  const best = groups.reduce((a, b) => minutes(b) >= minutes(a) ? b : a);
+  return { first: best[0], last: best[best.length - 1], ticks: ticks.filter(t => t >= best[0] && t <= best[best.length - 1]) };
+}
+// keep the live workout's start and date on its first done set; until there is one, it's today
+function syncSession(w) {
+  if (!w) return;
+  if (w.loadedAt == null) {    // started before loadedAt existed
+    w.loadedAt = w.startedAt;
+    if (w.dateISO !== isoOf(w.startedAt)) w.datePicked = true;
+  }
+  const sit = findSitting(w);
+  w.startedAt = w.loadedAt;
+  if (sit) {
+    // Without a real run of ticks the first set's time is unknown: use the load, if it was just before
+    const known = sit.ticks.includes(sit.first) && sit.last - sit.first >= MIN_SPAN_MS;
+    const near = w.loadedAt <= sit.first && sit.first - w.loadedAt <= 36e5;
+    w.startedAt = !known && near ? w.loadedAt : sit.first;
+  }
+  if (w.datePicked) return;    // a date you chose yourself always wins
+  const iso = sit ? isoOf(sit.first) : todayISO();
+  if (iso === w.dateISO) return;
+  w.dateISO = iso;
+  if (w === workout && document.getElementById('screen-log').classList.contains('active')) { renderLogDate(); renderMetaLine(); }
+}
+function setDuration(w) {
+  const ms = w.endedAt - w.startedAt;
+  if (ms >= 6e4) w.duration = formatDuration(Math.min(ms, MAX_SESSION_MS));
+  else delete w.duration;      // unknown: blank beats a made-up number
+}
+// called by Complete workout
+function endSession(w) {
+  syncSession(w);
+  const sit = findSitting(w), now = Date.now();
+  const allDone = sessionSets(w).every(s => s.at);
+  // every set ticked: it ended with the last one, however late Complete was tapped
+  let end = allDone && sit.ticks.length ? Math.max(...sit.ticks) : now;
+  if (end - w.startedAt > MAX_SESSION_MS) end = sit.last;
+  w.endedAt = Math.max(w.startedAt, end);
+  setDuration(w);
+}
+function addMark(w) { (w.marks = w.marks || []).push(Date.now()); }
+// "done" time for a set ticked now; on the review screen the workout is already over
+function doneAt() {
+  const review = document.getElementById('screen-summary').classList.contains('active');
+  return review && workout && workout.endedAt ? workout.endedAt : Date.now();
+}
+// Records from before all this: hours-long durations and rest values that were really the time
+// between taps. Runs on load and on every cloud merge. Start and end times are left as they were.
+function repairSessionData(hist) {
+  let changed = 0;
+  hist.forEach(w => {
+    if (!w) return;
+    let hit = false;
+    if (w.duration && w.endedAt - w.startedAt > MAX_SESSION_MS) {
+      const sit = findSitting(w), n = sessionSets(w).length;
+      const span = sit ? sit.last - sit.first : 0;
+      if (sit && sit.ticks.length * 2 >= n && span >= MIN_SPAN_MS) w.duration = formatDuration(Math.min(span, MAX_SESSION_MS));
+      else delete w.duration;
+      hit = true;
+    }
+    (w.exercises || []).forEach(ex => (ex.sets || []).forEach(s => {
+      if (s.rest != null && !restOk(s.rest)) { s.rest = null; hit = true; }
+    }));
+    // just enough to beat the same copy elsewhere, never a newer edit this phone hasn't pulled yet
+    if (hit) { w.editedAt = (w.editedAt || 0) + 1; changed++; }
+  });
+  return changed;
+}
+
 /* ================= workout flow ================= */
 function startWorkout() {
   const active = store.active;
@@ -2015,7 +2119,7 @@ function startWorkout() {
     return;
   }
   // type starts unset on purpose — the save-time prompt only fires for truly empty sections
-  workout = { dateISO: homeDateISO, startedAt: Date.now(), exercises: [], current: newCurrent(), bodyParts: [] };
+  workout = Object.assign(newSession(), { exercises: [], current: newCurrent(), bodyParts: [] });
   store.active = workout;
   openLogScreen(true);
 }
@@ -2025,7 +2129,7 @@ function newPending() { return { type: 'working', max: false, extra: null, grip:
 // (rest, seconds), which is only ever what you typed. There's no rest clock.
 function setFromPending(reps, weight, p) {
   return { reps, weight, type: p.type, max: p.max, extra: p.extra, grip: p.grip || null, tempo: p.tempo || null, brand: p.brand || null,
-    rir: parseRir(p.rir), at: Date.now(), rest: parseRest(p.rest) };
+    rir: parseRir(p.rir), at: Date.now(), rest: typedRest(p.rest) };
 }
 
 /* ================= supersets ================= */
@@ -2445,7 +2549,7 @@ function loadTemplate(id) {
 }
 function applyPlan(plan) {
   workout = {
-    dateISO: homeDateISO, startedAt: Date.now(), exercises: [],
+    ...newSession(), exercises: [],
     current: newCurrent(), bodyParts: plan.bodyParts || [],
     fromPlan: true,
     // po = position in the loaded workout, so an exercise put back keeps its place in the top row
@@ -2866,11 +2970,12 @@ function renderLogDate() {
 }
 function changeLogDate(iso) {
   if (!iso) return;
-  workout.dateISO = iso; store.active = workout; renderLogDate();
+  workout.dateISO = iso; workout.datePicked = true; store.active = workout; renderLogDate();
 }
 function changeSummaryDate(iso) {
   if (!iso || !workout) return;
   workout.dateISO = iso;
+  workout.datePicked = true;
   persistDraft();
   renderSummary();
 }
@@ -2889,14 +2994,15 @@ function renderExerciseCard() {
   document.getElementById('ex-clear').classList.toggle('show', !!nameInput.value);
   document.getElementById('ex-notes').value = workout.current.notes || '';
   document.getElementById('ex-lifter').value = workout.current.lifterNotes || '';
-  document.getElementById('in-reps').value = '';
-  document.getElementById('in-weight').value = '';
+  const typed = slotList().map(ex => [(ex.pending && ex.pending.reps) || '', (ex.pending && ex.pending.weight) || '']);
+  document.getElementById('in-reps').value = typed[0][0];
+  document.getElementById('in-weight').value = typed[0][1];
   document.getElementById('ac-list').classList.remove('open');
   if (!workout.current.pending) workout.current.pending = newPending();
   focusSlot = 0;
   entryOpen = {};
   renderMetaLine();
-  renderPartnerBlocks(slotList().map(() => ['', '']));
+  renderPartnerBlocks(typed);
   fitExName();
   fitNotes();
   renderSetRows();
@@ -2947,6 +3053,15 @@ function parseRest(v) {
   const n = parseFloat(t);
   if (!Number.isFinite(n) || n < 0) return null;
   return Math.round(n < 10 ? n * 60 : n);
+}
+// Only a believable rest is kept: under 15 seconds or over 5 minutes is a mistype or a long break
+const REST_MIN_SEC = 15, REST_MAX_SEC = 300;
+function restOk(sec) { return sec >= REST_MIN_SEC && sec <= REST_MAX_SEC; }
+function typedRest(v) {
+  const sec = parseRest(v);
+  if (sec == null || restOk(sec)) return sec;
+  toast('Rest ' + fmtRest(sec) + ' not saved. It has to be 0:15 to 5:00');
+  return null;
 }
 // the RIR + rest line under the entry row (k = slot)
 function pendingExtraHtml(k) {
@@ -3078,7 +3193,7 @@ function toggleTick(key) {
   if (editingKey) saveEditSet();
   const ctx = setCtx(key);
   if (!ctx || ctx.pending) return;
-  if (ctx.set.at) delete ctx.set.at; else ctx.set.at = Date.now();
+  if (ctx.set.at) delete ctx.set.at; else ctx.set.at = doneAt();
   persistDraft();
   refreshEditors();
 }
@@ -3153,6 +3268,7 @@ function fillLast(k) {
   if (!s) return;
   sEl('in-reps', k).value = s.reps;
   sEl('in-weight', k).value = s.weight;
+  keepTyped(k);
 }
 
 // A loaded exercise already has its sets, so the blank entry row waits behind "+ Add set"
@@ -3183,11 +3299,11 @@ function saveEditSet() {
     ctx.set.reps = String(src.reps).trim();
     ctx.set.weight = String(src.weight).trim();
     if (src.rir != null) ctx.set.rir = parseRir(src.rir);
-    if (src.rest != null) ctx.set.rest = parseRest(src.rest);
+    if (src.rest != null) ctx.set.rest = typedRest(src.rest);
   }
   // A pre-filled set from a loaded workout has no `at` until you save it here: that save is "done"
   if (ctx.set.at == null && workout && editingHistoryIdx === null) {
-    ctx.set.at = Date.now();
+    ctx.set.at = doneAt();
   }
   editingKey = null;
   setEditDraft = null;
@@ -3242,12 +3358,25 @@ function logSet(k = 0) {
   ex.pending = newPending();
   ex.notes = sEl('ex-notes', k).value.trim();
   ex.lifterNotes = sEl('ex-lifter', k).value.trim();
-  store.active = workout;
+  persistDraft();
   // the row goes back to empty — renderSetRows() re-offers these numbers as the
   // placeholder, so the next set is still one tap away without looking pending
   sEl('in-reps', k).value = '';
   sEl('in-weight', k).value = '';
   renderSetRows();
+}
+
+// Save what's in the entry row as it's typed, so a set you haven't logged yet (and a name
+// you just typed) is still there if the phone closes the app.
+function keepTyped(k) {
+  const ex = slotEx(k);
+  if (!ex) return;
+  ex.pending = ex.pending || newPending();
+  ex.pending.reps = sEl('in-reps', k).value.trim();
+  ex.pending.weight = sEl('in-weight', k).value.trim();
+  const name = sEl('ex-name', k).value.trim();
+  if (name && !ex.sets.length) ex.name = name;   // renaming one with sets is asked about when you pick the new name
+  persistDraft();
 }
 
 // clear the active entry row (the in-progress set) — for when "Next set" prefilled
@@ -3374,8 +3503,9 @@ function nextExercise() {
   const label = ready.map(ex => ex.name).join(' + ');
   const fromPo = currentPo();
   commitCurrentIntoList(true);
+  addMark(workout);
   const fromPlan = loadPlannedAfter(fromPo);   // a loaded plan feeds the next exercise automatically
-  store.active = workout;
+  persistDraft();
   renderExerciseCard();
   toast(label + ' saved ✓');
   if (!fromPlan) setTimeout(() => document.getElementById('ex-name').focus(), 60);
@@ -3421,6 +3551,7 @@ function completeWorkout() {
   captureCurrent();
   if (blockOnUnnamedSets()) return;    // never leave the log screen holding unfiled sets
   commitCurrentIntoList(true);         // files it back in place if you'd gone back to an earlier one
+  addMark(workout);
   // Planned exercises still in the queue are dropped when the workout is recorded. One you
   // jumped away from without changing anything (done exactly as planned) sits there too, so
   // ask before it vanishes instead of guessing.
@@ -3495,8 +3626,7 @@ function finishComplete() {
     toast('Nothing logged yet');
     return;
   }
-  workout.endedAt = Date.now();
-  workout.duration = formatDuration(workout.endedAt - workout.startedAt);
+  endSession(workout);
   store.active = workout;
   editingKey = null; editingExIdx = null; setEditDraft = null; exNameDraft = null;
   renderSummary();
@@ -3527,6 +3657,7 @@ function recordWorkout(force) {
   delete workout.plan;             // any unused planned exercises aren't part of the record
   delete workout.currentIdx;       // "went back to an earlier exercise" is a live-session concept only
   delete workout.fromPlan;
+  delete workout.loadedAt; delete workout.marks; delete workout.datePicked;
   delete workout.restClock;        // left over from the old rest clock in drafts started before it was removed
   // plan position and options are only for the live workout
   workout.exercises.forEach(ex => { delete ex.po; delete ex.options; delete ex.opt; delete ex.picked; });
@@ -3553,6 +3684,7 @@ function recordWorkout(force) {
   }
   workout = null;
   store.active = null;
+  homePick = null;
   syncPush();
   goHome();
   toast('Workout recorded ✓');
@@ -4418,6 +4550,7 @@ function mergeRemote(remote) {
   merged.sort((a, b) => (b.startedAt || 0) - (a.startedAt || 0));
   const rescued = repairStrandedDrafts(merged);   // a device still on the old build can send one
   merged.forEach(w => { if (consolidateBrandNames(w, s.brands || [])) w.editedAt = Date.now(); });
+  repairSessionData(merged);
   store.history = merged;   // never trim: the next push would erase the trimmed workouts from the cloud too
   announceRecovered(rescued);
   s.deletedWorkouts = [...del].slice(-500);
@@ -4706,8 +4839,9 @@ function exportDoc() {
 }
 
 /* ================= utils ================= */
-function todayISO() {
-  const d = new Date();
+function todayISO() { return isoOf(Date.now()); }
+function isoOf(ms) {   // the phone's own calendar day
+  const d = new Date(ms);
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 }
 function isoToDate(iso) { return new Date(iso + 'T12:00:00'); }
@@ -4804,6 +4938,12 @@ document.getElementById('ex-card').addEventListener('focusin', e => {
   focusSlot = block ? +block.dataset.slot : 0;
 });
 
+document.getElementById('ex-card').addEventListener('input', e => {
+  const m = /^(?:in-reps|in-weight|ex-name)(?:-(\d+))?$/.exec(e.target.id);
+  if (m) keepTyped(+(m[1] || 0));
+});
+
+{ const hist = store.history; if (repairSessionData(hist)) store.history = hist; }
 applyCfgFromHash();
 renderHome();
 // sets rescued from old records by migrate() — say so, they need naming/checking
@@ -4820,6 +4960,7 @@ if ('serviceWorker' in navigator) {
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) {
     if (document.getElementById('screen-home').classList.contains('active')) renderHome();
+    if (workout && document.getElementById('screen-log').classList.contains('active')) persistDraft();   // may be a new day
     if (sb && sbUser) cloudSync(false);
   }
 });

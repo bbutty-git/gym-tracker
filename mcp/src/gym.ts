@@ -195,7 +195,7 @@ export function normalizeSet(raw: {
     brand: clean(raw.brand),
     tempo,
     rir: normalizeRir(raw.rir),
-    ...(raw.rest != null && raw.rest > 0 ? { rest: Math.round(raw.rest) } : {}),
+    ...(raw.rest != null && raw.rest >= 15 && raw.rest <= 300 ? { rest: Math.round(raw.rest) } : {}),
     ...planTargets(raw)
   };
 }
