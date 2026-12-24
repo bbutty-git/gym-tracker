@@ -13,8 +13,21 @@
 export type SetType = 'working' | 'warmup';
 
 /** Set tags the app knows. Anything else is normalised to null ("No Tag"). */
-export const EXTRAS = ['assisted', 'drop', 'restpause', 'half'] as const;
+export const EXTRAS = [
+  'assisted', 'drop', 'restpause', 'half', 'rack', 'stack', 'lengthened', 'mechdrop', 'twentyones', 'giant'
+] as const;
 export type Extra = (typeof EXTRAS)[number];
+
+/** Readable names for the tags whose key doesn't speak for itself (index.html EXTRAS). */
+const EXTRA_LABELS: Partial<Record<Extra, string>> = {
+  restpause: 'rest-pause / myo-reps',
+  rack: 'strip the rack',
+  stack: 'strip the stack',
+  lengthened: 'lengthened partials',
+  mechdrop: 'mechanical drop',
+  twentyones: '21s',
+  giant: 'giant set'
+};
 
 export const WORKOUT_TYPES = ['Deload', 'Hypertrophy', 'Strength'] as const;
 /** Rep tempo keys and the labels the app shows for them (index.html TEMPOS). */
@@ -286,7 +299,7 @@ export function describeSet(s: GymSet, unit: string): string {
   const tags = [
     s.type === 'warmup' ? 'warm up' : null,
     s.max ? 'max set' : null,
-    s.extra ? s.extra : null,
+    s.extra ? EXTRA_LABELS[s.extra] || s.extra : null,
     s.brand ? s.brand : null,
     s.grip ? s.grip : null,
     s.tempo ? TEMPOS[s.tempo as Tempo] || s.tempo : null,

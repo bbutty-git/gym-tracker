@@ -303,6 +303,15 @@ ok('template keeps notes, superset labels, grip, tempo and comment',
   pushT.exercises[1].sets[0].grip === 'D handle' && pushT.exercises[2].sets[0].tempo === 'paused' && pushT.comment === 'Rest 90s',
   JSON.stringify(pushT));
 
+const FINISHERS = ['rack', 'stack', 'restpause', 'lengthened', 'mechdrop', 'twentyones', 'giant'];
+const finSaved = await call('save_template', { name: 'Finishers', exercises: [
+  { name: 'Dumbbell Curl', sets: FINISHERS.map((extra) => ({ weight: 30, reps: 12, extra })) }] });
+const finT = fake.current().templates.find((t) => t.name === 'Finishers');
+ok('every finisher is stored under the key the app uses',
+  JSON.stringify(finT?.exercises[0].sets.map((s) => s.extra)) === JSON.stringify(FINISHERS), JSON.stringify(finT));
+ok('finishers read back by name', finSaved.includes('strip the rack') && finSaved.includes('21s') && finSaved.includes('mechanical drop'), finSaved);
+await call('delete_template', { id: finT.id });
+
 const listedT = await call('list_templates', {});
 ok('list_templates shows both, newest first', listedT.indexOf('Push day, Thu') < listedT.indexOf('Push day\n') && listedT.includes(pushT.id), listedT);
 const oneT = await call('list_templates', { id: pushT.id });
