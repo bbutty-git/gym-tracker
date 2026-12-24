@@ -565,6 +565,22 @@
   .last-note { border-left: 3px solid var(--cyan); padding: 1px 0 1px 11px; font-size: 15px; font-weight: 500; line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; }
   .last-note b { display: block; font-size: 12px; font-weight: 700; color: var(--cyan); }
   .last-note[hidden] { display: none; }
+  /* a spot in a loaded workout with several exercises to choose from */
+  .ex-opts { display: flex; flex-direction: column; gap: 8px; }
+  .ex-opts[hidden] { display: none; }
+  .opt-fold { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; padding: 0 2px;
+    background: none; border: none; font: 600 14px var(--font); color: var(--dim); cursor: pointer; text-align: left; }
+  .opt-fold b { color: var(--pink); font-weight: 700; }
+  .opt-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 9px 13px; text-align: left; cursor: pointer;
+    background: var(--inset); border: 1px solid var(--border2); border-radius: 14px; font-family: inherit; color: var(--text); }
+  .opt-row i { flex-shrink: 0; width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--dimmer); }
+  .opt-row.on { border-color: var(--pink); background: var(--pink-soft); }
+  .opt-row.on i { border: 6px solid var(--pink); }
+  .o-main { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .o-name { font-size: 16px; font-weight: 700; overflow-wrap: anywhere; }
+  .o-meta { font-size: 13px; font-weight: 500; color: var(--dim); }
+  .lo-opts { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 0 6px 12px; border-left: 2px solid var(--border2); }
+  .lo-opts span { flex-basis: 100%; font-size: 13px; font-weight: 600; color: var(--dim); }
   /* ✓ on each set: green means done */
   .set-tick {
     width: 44px; height: 44px; flex-shrink: 0; padding: 0; border: none; background: none; cursor: pointer;
@@ -974,6 +990,7 @@
       <div class="plan-next" id="plan-next" style="display:none;"></div>
       <!-- slot 0 is the exercise being logged; superset partners (slots 1+) render into #ss-partners -->
       <div class="ss-head" id="ss-head-0" hidden><span class="ss-letter">A</span><span class="ss-title">Superset</span></div>
+      <div class="ex-opts" id="ex-opts" hidden></div>
       <div class="ex-name-wrap">
         <div class="ex-name-field">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" style="stroke:rgba(var(--ink-rgb),.4)" stroke-width="2"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
@@ -2053,6 +2070,7 @@ function partnerBlockHtml(k) {
       <span class="ss-letter">${SLOT_LETTERS[k]}</span><span class="ss-title">Superset</span>
       <button class="ss-remove" onclick="removePartner(${k})">✕ Remove</button>
     </div>
+    <div class="ex-opts" id="ex-opts-${k}" hidden></div>
     <div class="ex-name-wrap">
       <div class="ex-name-field">
         ${SEARCH_ICON}
@@ -2296,6 +2314,37 @@ function parsePlanText(text) {
   });
   return exercises.filter(ex => ex.name);
 }
+// the sets of one exercise in the plan JSON; always at least one
+function planSets(raw) {
+  const sets = [];
+  if (Array.isArray(raw.sets)) {
+    raw.sets.forEach(s => {
+      if (s == null) return;
+      if (typeof s === 'string') { const p = parseSetChunk(s); if (p) sets.push(...p); return; }
+      sets.push(planSet(s.weight != null ? s.weight : raw.weight, s.reps != null ? s.reps : raw.reps, s));
+    });
+  } else if (raw.sets != null) {                       // shorthand: "sets": 4 with weight/reps alongside
+    const n = Math.min(20, Math.max(1, parseInt(raw.sets, 10) || 1));
+    for (let i = 0; i < n; i++) sets.push(planSet(raw.weight, raw.reps, raw));
+  }
+  if (!sets.length) sets.push(planSet(raw.weight, raw.reps, raw));
+  return sets;
+}
+// Other exercises you could do in this spot. The exercise itself is the first option; one
+// given without sets takes the main one's reps and targets, with the weight left blank.
+function planOptions(raw, main) {
+  const seen = [main.name.toLowerCase()];
+  const out = [{ name: main.name, notes: main.notes, sets: main.sets }];
+  (Array.isArray(raw.options) ? raw.options : []).forEach(o => {
+    if (typeof o === 'string') o = { name: o };
+    const name = String((o && o.name) || '').trim();
+    if (!name || seen.includes(name.toLowerCase())) return;
+    seen.push(name.toLowerCase());
+    const own = Array.isArray(o.sets) ? o.sets.length : o.sets != null;
+    out.push({ name, notes: String(o.notes || '').trim(), sets: own ? planSets(o) : main.sets.map(s => planSet('', s.reps, { restTarget: s.restTarget, rirTarget: s.rirTarget })) });
+  });
+  return out.length > 1 ? out : null;
+}
 // ---- main entry: accepts JSON (fenced or bare) or the text shorthand ----
 function parsePlanInput(text) {
   const raw = String(text || '').trim();
@@ -2318,20 +2367,11 @@ function parsePlanInput(text) {
       if (!raw) continue;
       const name = String(raw.name || raw.exercise || '').trim();
       if (!name) return { ok: false, error: 'Every exercise needs a "name".' };
-      const sets = [];
-      if (Array.isArray(raw.sets)) {
-        raw.sets.forEach(s => {
-          if (s == null) return;
-          if (typeof s === 'string') { const p = parseSetChunk(s); if (p) sets.push(...p); return; }
-          sets.push(planSet(s.weight != null ? s.weight : raw.weight, s.reps != null ? s.reps : raw.reps, s));
-        });
-      } else if (raw.sets != null) {                       // shorthand: "sets": 4 with weight/reps alongside
-        const n = Math.min(20, Math.max(1, parseInt(raw.sets, 10) || 1));
-        for (let i = 0; i < n; i++) sets.push(planSet(raw.weight, raw.reps, raw));
-      }
-      if (!sets.length) sets.push(planSet(raw.weight, raw.reps, raw));
+      const sets = planSets(raw);
       const ex = { name, notes: String(raw.notes || '').trim(), sets };
       if (raw.superset != null && String(raw.superset).trim()) ex.superset = String(raw.superset).trim();
+      const options = planOptions(raw, ex);
+      if (options) ex.options = options;
       exercises.push(ex);
     }
     if (!exercises.length) return { ok: false, error: 'No exercises found.' };
@@ -2365,7 +2405,8 @@ function renderTemplateList() {
   if (!list.length) { el.innerHTML = '<div class="tpl-empty">No saved workouts yet. Ask Claude to save one and it shows up here.</div>'; return; }
   el.innerHTML = list.map(t => {
     const n = (t.exercises || []).length;
-    const meta = [n + ' exercise' + (n !== 1 ? 's' : ''), (t.bodyParts || []).join(', ')].filter(Boolean).join(' · ');
+    const opts = (t.exercises || []).filter(ex => ex && Array.isArray(ex.options) && ex.options.length).length;
+    const meta = [n + ' exercise' + (n !== 1 ? 's' : '') + (opts ? ' (' + opts + ' with options)' : ''), (t.bodyParts || []).join(', ')].filter(Boolean).join(' · ');
     return `<div class="tpl-row" data-id="${escapeAttr(t.id)}">` +
       `<div class="tpl-main"><div class="tpl-name">${escapeHtml(t.name || 'Untitled workout')}</div><div class="tpl-meta">${escapeHtml(meta)}</div></div>` +
       `<button class="tpl-load" onclick="loadTemplate(this.parentNode.dataset.id)">Load</button>` +
@@ -2410,7 +2451,8 @@ function applyPlan(plan) {
     // po = position in the loaded workout, so an exercise put back keeps its place in the top row
     plan: plan.exercises.map((ex, po) => Object.assign(
       { po, name: ex.name, notes: ex.notes || '', sets: ex.sets.map(s => Object.assign({}, s)) },
-      ex.superset ? { superset: ex.superset } : {}))
+      ex.superset ? { superset: ex.superset } : {},
+      ex.options ? { options: ex.options.map(copyOption), opt: 0 } : {}))
   };
   if (plan.type) workout.type = plan.type;
   if (plan.comment) workout.comment = plan.comment;
@@ -2420,6 +2462,119 @@ function applyPlan(plan) {
   renderRecoNote();
   toast('Workout loaded — edit anything as you go');
 }
+/* ---------- options: several exercises to choose from in one spot ---------- */
+// ex.options holds every choice (the first is the default), ex.opt the one in use and
+// ex.picked whether you chose it. They follow the exercise through the live workout and
+// are removed when it's recorded, so history only holds what you did.
+const copySets = sets => (sets || []).map(s => Object.assign({}, s));
+function copyOption(o) {
+  return Object.assign({ name: o.name, notes: o.notes || '', sets: copySets(o.sets) }, o.lifterNotes ? { lifterNotes: o.lifterNotes } : {});
+}
+function optionState(ex) {
+  return ex.options ? { options: ex.options.map(copyOption), opt: ex.opt || 0, picked: !!ex.picked } : {};
+}
+const sameName = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+// make option j the exercise in this spot (an open card or one still in the plan)
+function takeOption(ex, j) {
+  const o = copyOption(ex.options[j]);
+  ex.name = o.name; ex.notes = o.notes; ex.sets = o.sets;
+  ex.opt = j; ex.picked = true;
+  return o;
+}
+function chooseOption(k, j) {
+  if (editingKey) saveEditSet();
+  let ex = slotEx(k);
+  if (!ex || !ex.options || !ex.options[j]) return;
+  captureSlot(k);
+  if (sameName(ex.name, ex.options[j].name)) {   // already on it: just confirm the choice
+    ex.opt = j; ex.picked = true; ex.optsOpen = false;
+    const run = workout.current.planRun;
+    if (run && run[k] && sameName(run[k].name, ex.name)) { run[k].opt = j; run[k].picked = true; }
+    persistDraft();
+    renderDoneExercises();
+    renderSetRows();
+    return;
+  }
+  const typed = typedEntries();
+  typed[k] = ['', ''];
+  const done = ex.sets.filter(s => s.at);
+  if (!ex.name && ex.sets.length) ex.name = ex.options[ex.opt || 0].name;   // name was cleared: they're still its sets
+  // what's left here is remembered, with any changes, in case you switch back
+  if (ex.name) {
+    const now = copyOption(Object.assign({}, ex, { sets: ex.sets.filter(s => !s.at) }));
+    const at = ex.options.findIndex(o => sameName(o.name, ex.name));
+    if (at !== -1) ex.options[at] = now;
+    else if (now.sets.length) ex.options.push(now);
+  }
+  if (done.length) {
+    // sets you already did stay in the workout as their own exercise
+    const filed = Object.assign({ name: ex.name, notes: ex.notes, lifterNotes: ex.lifterNotes || '', sets: done }, ex.po != null ? { po: ex.po } : {});
+    if (workout.currentIdx != null) workout.exercises.splice(workout.currentIdx++, 0, filed);
+    else workout.exercises.push(filed);
+  }
+  ex.lifterNotes = takeOption(ex, j).lifterNotes || '';
+  ex.pending = newPending();
+  ex.optsOpen = false;
+  entryOpen[k] = false;
+  // an untouched card goes back in the plan, so what goes back has to be this choice
+  const run = workout.current.planRun;
+  if (run && run[k]) {
+    run[k] = Object.assign({}, run[k], { name: ex.name, notes: ex.notes, sets: copySets(ex.sets) }, optionState(ex));
+  }
+  // switching back to one you'd already done sets of: pick those sets up again
+  const back = ex.po == null ? -1 : workout.exercises.findIndex(e => e.po === ex.po && sameName(e.name, ex.name));
+  if (back !== -1) {
+    const [was] = workout.exercises.splice(back, 1);
+    if (workout.currentIdx != null && back < workout.currentIdx) workout.currentIdx--;
+    ex.sets = [...was.sets, ...ex.sets];
+    ex.notes = was.notes || ex.notes;
+    ex.lifterNotes = was.lifterNotes || ex.lifterNotes;
+  }
+  persistDraft();
+  if (!k) {
+    document.getElementById('ex-name').value = ex.name;
+    document.getElementById('ex-notes').value = ex.notes;
+    document.getElementById('ex-lifter').value = ex.lifterNotes;
+    document.getElementById('ex-clear').classList.add('show');
+    document.getElementById('in-reps').value = '';
+    document.getElementById('in-weight').value = '';
+  }
+  renderDoneExercises();
+  renderPartnerBlocks(typed);
+  fitExName(k);
+  renderSetRows();
+  toast(done.length ? 'Your ' + done.length + ' done ' + (done.length === 1 ? 'set is' : 'sets are') + ' kept' : 'On ' + ex.name);
+}
+function toggleOptions(k) {
+  const ex = slotEx(k);
+  if (!ex) return;
+  ex.optsOpen = !ex.optsOpen;
+  persistDraft();
+  renderOptions(k);
+}
+// the choices sit in the card, above the exercise name; once you pick, they fold to one line
+function renderOptions(k) {
+  const el = sEl('ex-opts', k), ex = slotEx(k);
+  if (!el || !ex) return;
+  el.hidden = !ex.options;
+  if (!ex.options) { el.innerHTML = ''; return; }
+  const on = ex.options.findIndex(o => sameName(o.name, ex.name));
+  const n = ex.options.length;
+  if (!ex.optsOpen) {
+    el.innerHTML = `<button class="opt-fold" onclick="toggleOptions(${k})" aria-expanded="false"><span>${on === -1 ? n + ' options' : 'Option ' + (on + 1) + ' of ' + n}</span><b>Change ▾</b></button>`;
+    return;
+  }
+  el.innerHTML = `<button class="opt-fold" onclick="toggleOptions(${k})" aria-expanded="true"><span>Choose your exercise</span><b>Hide ▴</b></button>` +
+    ex.options.map((o, j) => {
+      const last = lastSession(o.name, null);
+      const top = last && last.ex.sets[0];
+      const count = o.sets.length + (o.sets.length === 1 ? ' set' : ' sets');
+      return `<button class="opt-row${j === on ? ' on' : ''}" onclick="chooseOption(${k}, ${j})" aria-pressed="${j === on}">` +
+        `<i></i><span class="o-main"><span class="o-name">${escapeHtml(o.name)}</span>` +
+        `<span class="o-meta">${count}${top ? ' · Last ' + escapeHtml(fmtShortISO(last.w.dateISO) + ': ' + lastText(top)) : ''}</span></span></button>`;
+    }).join('');
+}
+
 // pull a planned exercise into the log screen, sets pre-filled and fully editable.
 // A run of planned exercises sharing a superset label comes in together as one superset card.
 function plannedRunAt(start) {
@@ -2436,7 +2591,8 @@ function loadPlannedAt(start) {
   const n = plannedRunAt(start);
   if (!n) return false;
   const taken = workout.plan.splice(start, n);
-  const slot = p => ({ po: p.po, name: p.name, notes: p.notes || '', lifterNotes: '', sets: (p.sets || []).map(s => Object.assign({}, s)), pending: newPending() });
+  const slot = p => Object.assign({ po: p.po, name: p.name, notes: p.notes || '', lifterNotes: '', sets: copySets(p.sets), pending: newPending() },
+    optionState(p), p.options ? { optsOpen: !p.picked } : {});
   const run = taken.map(slot);
   workout.current = run[0];
   if (run.length > 1) workout.current.partners = run.slice(1);
@@ -2534,13 +2690,16 @@ function renderDoneExercises() {
     const names = slotList().map(ex => ex.name).filter(Boolean).join(' + ') || 'New exercise';
     cur = [`<span class="exd-chip on" aria-current="true">${isSuperset() ? '<span class="ss-mark">SS</span>' : ''}<span class="n">${escapeHtml(names)}</span></span>`];
   }
+  // still to choose: how many exercises this spot offers
+  const toPick = run => run.reduce((n, p) => n + (p.options && !p.picked ? p.options.length : 0), 0);
   const todo = [];
   for (let i = 0; i < plan.length; ) {
     const n = plannedRunAt(i);
     const run = plan.slice(i, i + n);
     const names = run.map(p => p.name).join(' + ');
     todo.push(`<button class="exd-chip todo" onclick="goToPlanned(${run[0].po})" title="Go to ${escapeAttr(names)}">` +
-      (n > 1 ? '<span class="ss-mark">SS</span>' : '') + `<span class="n">${escapeHtml(names)}</span></button>`);
+      (n > 1 ? '<span class="ss-mark">SS</span>' : '') + `<span class="n">${escapeHtml(names)}</span>` +
+      (toPick(run) ? `<span class="c">${toPick(run)} options</span>` : '') + `</button>`);
     i += n;
   }
   if (!planMode) { el.innerHTML = [...before, ...after].join(''); return; }
@@ -2903,7 +3062,7 @@ function setRowHtml(s, key, num, last, isNow) {
     <div class="top">
       <div class="set-num">${num}</div>
       <div class="sv">${escapeHtml(String(s.reps))} <span class="u">reps</span></div>
-      <div class="sv wt">${escapeHtml(String(s.weight))} <span class="u">${unit()}</span></div>
+      <div class="sv wt">${escapeHtml(String(s.weight) || '—')} <span class="u">${unit()}</span></div>
       ${review ? `<button class="set-del" onclick="event.stopPropagation(); askDeleteSet('${key}')" title="Delete set" aria-label="Delete set">🗑</button>` : ''}
       ${live ? `<button class="set-tick${s.at ? ' on' : ''}" onclick="event.stopPropagation(); toggleTick('${key}')" aria-pressed="${!!s.at}" aria-label="Set ${num} done"><i>✓</i></button>` : ''}
     </div>
@@ -3047,6 +3206,7 @@ function renderSetRows() {
     const rows = sEl('set-rows', k);
     if (!rows) return;
     if (!ex.pending) ex.pending = newPending();
+    renderOptions(k);
     // in a superset, sets read A1, B1, A2… so it's clear which exercise each belongs to
     const label = i => (ss ? SLOT_LETTERS[k] : '') + (i + 1);
     const last = slotLast(k), next = ex.sets.findIndex(s => !s.at), left = ex.sets.filter(s => !s.at).length;
@@ -3144,22 +3304,24 @@ function renderEntryPlaceholders(k = 0) {
 }
 // commit every slot's typed-but-unlogged entry row, and sync names/notes from the fields
 function captureCurrent() {
-  slotList().forEach((ex, k) => {
-    const e = readEntry(k);
-    if (e.typed) {
-      const p = ex.pending || newPending();
-      if (p.max) ex.sets.forEach(s => s.max = false);
-      ex.sets.push(setFromPending(e.reps, e.weight, p));
-      ex.pending = newPending();
-      sEl('in-reps', k).value = '';
-      sEl('in-weight', k).value = '';
-    }
-    const nameEl = sEl('ex-name', k), notesEl = sEl('ex-notes', k);
-    if (nameEl) ex.name = nameEl.value.trim();
-    if (notesEl) ex.notes = notesEl.value.trim();
-    const lifterEl = sEl('ex-lifter', k);
-    if (lifterEl) ex.lifterNotes = lifterEl.value.trim();
-  });
+  slotList().forEach((ex, k) => captureSlot(k));
+}
+function captureSlot(k) {
+  const ex = slotEx(k);
+  const e = readEntry(k);
+  if (e.typed) {
+    const p = ex.pending || newPending();
+    if (p.max) ex.sets.forEach(s => s.max = false);
+    ex.sets.push(setFromPending(e.reps, e.weight, p));
+    ex.pending = newPending();
+    sEl('in-reps', k).value = '';
+    sEl('in-weight', k).value = '';
+  }
+  const nameEl = sEl('ex-name', k), notesEl = sEl('ex-notes', k);
+  if (nameEl) ex.name = nameEl.value.trim();
+  if (notesEl) ex.notes = notesEl.value.trim();
+  const lifterEl = sEl('ex-lifter', k);
+  if (lifterEl) ex.lifterNotes = lifterEl.value.trim();
 }
 
 // commitCurrentIntoList() drops an exercise that has no name — right for an empty
@@ -3187,7 +3349,7 @@ function blockOnUnnamedSets() {
 function commitCurrentIntoList(alreadyCaptured) {
   if (!alreadyCaptured) captureCurrent();
   const filed = slotList().filter(ex => ex.name && ex.sets.length)
-    .map(ex => Object.assign({ name: ex.name, notes: ex.notes, lifterNotes: ex.lifterNotes || '', sets: ex.sets }, ex.po != null ? { po: ex.po } : {}));
+    .map(ex => Object.assign({ name: ex.name, notes: ex.notes, lifterNotes: ex.lifterNotes || '', sets: ex.sets }, ex.po != null ? { po: ex.po } : {}, optionState(ex)));
   if (!filed.length) return false;
   if (filed.length > 1) {
     const id = workout.current.superset || newSupersetId();   // keep the id when re-filing an edited superset
@@ -3239,7 +3401,7 @@ function goToExercise(i) {
   if (idx === -1) return;
   const [start, len] = supersetRange(workout.exercises, idx);
   const group = workout.exercises.splice(start, len);
-  const asSlot = ex => Object.assign({ name: ex.name, notes: ex.notes || '', lifterNotes: ex.lifterNotes || '', sets: ex.sets, pending: newPending() }, ex.po != null ? { po: ex.po } : {});
+  const asSlot = ex => Object.assign({ name: ex.name, notes: ex.notes || '', lifterNotes: ex.lifterNotes || '', sets: ex.sets, pending: newPending() }, ex.po != null ? { po: ex.po } : {}, optionState(ex));
   workout.currentIdx = start;
   workout.current = asSlot(group[0]);
   if (group.length > 1) {
@@ -3284,9 +3446,22 @@ function openLeftover() {
 function renderLeftover() {
   const runs = leftoverRuns();
   document.getElementById('leftover-pills').innerHTML = runs.map((r, i) =>
-    `<button class="bp-pill${leftoverPick[i] ? ' on' : ''}" onclick="toggleLeftover(${i})">${leftoverPick[i] ? '✓ ' : ''}${escapeHtml(r.map(p => p.name).join(' + '))}</button>`).join('');
+    `<button class="bp-pill${leftoverPick[i] ? ' on' : ''}" onclick="toggleLeftover(${i})">${leftoverPick[i] ? '✓ ' : ''}${escapeHtml(r.map(p => p.name).join(' + '))}</button>` + (leftoverPick[i] ? r.map(leftoverOptionsHtml).join('') : '')).join('');
   const n = leftoverPick.filter(Boolean).length;
   document.getElementById('leftover-ok').textContent = n ? 'Add ' + n + ' & continue' : 'Skip them';
+}
+// an exercise with options that you never opened: say which one you did
+function leftoverOptionsHtml(p) {
+  if (!p.options) return '';
+  return `<div class="lo-opts"><span>Which one?</span>` + p.options.map((o, j) =>
+    `<button class="bp-pill${sameName(o.name, p.name) ? ' on' : ''}" onclick="pickLeftoverOption(${p.po}, ${j})">${escapeHtml(o.name)}</button>`).join('') + '</div>';
+}
+function pickLeftoverOption(po, j) {
+  const p = ((workout && workout.plan) || []).find(x => x.po === po);
+  if (!p || !p.options || !p.options[j]) return;
+  takeOption(p, j);
+  store.active = workout;
+  renderLeftover();
 }
 function toggleLeftover(i) { leftoverPick[i] = !leftoverPick[i]; renderLeftover(); }
 function closeLeftover() {
@@ -3304,7 +3479,7 @@ function confirmLeftover() {
   leftoverPick = null;
   runs.forEach((run, i) => {
     if (!pick[i]) return;
-    const filed = run.map(p => Object.assign({ name: p.name, notes: p.notes || '', lifterNotes: '', sets: (p.sets || []).map(s => Object.assign({ at: Date.now() }, s)) }, p.po != null ? { po: p.po } : {}));
+    const filed = run.map(p => Object.assign({ name: p.name, notes: p.notes || '', lifterNotes: '', sets: (p.sets || []).map(s => Object.assign({ at: Date.now() }, s)) }, p.po != null ? { po: p.po } : {}, optionState(p)));
     if (filed.length > 1) { const id = newSupersetId(); filed.forEach(ex => { ex.superset = id; }); }
     // keep the loaded workout's order: in front of the first logged exercise planned after it
     const po = run[0].po;
@@ -3353,7 +3528,8 @@ function recordWorkout(force) {
   delete workout.currentIdx;       // "went back to an earlier exercise" is a live-session concept only
   delete workout.fromPlan;
   delete workout.restClock;        // left over from the old rest clock in drafts started before it was removed
-  workout.exercises.forEach(ex => { delete ex.po; });   // plan position only orders the live top row
+  // plan position and options are only for the live workout
+  workout.exercises.forEach(ex => { delete ex.po; delete ex.options; delete ex.opt; delete ex.picked; });
 
   if (editingHistoryIdx !== null) {
     const hist = store.history;

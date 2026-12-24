@@ -117,7 +117,15 @@ export interface Template {
   type?: string;
   bodyParts?: string[];
   comment?: string;
-  exercises: Exercise[];
+  exercises: TemplateExercise[];
+}
+
+/** Another exercise the user can pick instead in the same spot of a saved workout. */
+export type ExerciseOption = Pick<Exercise, 'name' | 'notes' | 'sets'>;
+
+/** The exercise itself is the default choice; options lists the others. Older apps ignore the key. */
+export interface TemplateExercise extends Exercise {
+  options?: ExerciseOption[];
 }
 
 export const TEMPLATE_CAP = 50;
@@ -287,5 +295,5 @@ export function describeSet(s: GymSet, unit: string): string {
     s.rirTarget ? `target RIR ${s.rirTarget}` : null,
     s.restTarget ? `target rest ${fmtRest(s.restTarget)}` : null
   ].filter(Boolean);
-  return `${s.weight}${unit} x ${s.reps}${tags.length ? ` [${tags.join(', ')}]` : ''}`;
+  return `${s.weight === '' ? 'weight blank' : s.weight + unit} x ${s.reps}${tags.length ? ` [${tags.join(', ')}]` : ''}`;
 }

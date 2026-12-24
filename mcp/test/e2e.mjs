@@ -380,6 +380,17 @@ await call('save_template', { name: 'Lifter notes test', exercises: [{ name: 'Cu
 const lnT = fake.current().templates.find((t) => t.name === 'Lifter notes test')?.exercises[0];
 ok('saved workouts keep workout notes but leave lifter\'s notes blank', lnT?.notes === 'Slow' && lnT.lifterNotes === undefined, JSON.stringify(lnT));
 
+/* ---------- exercise options ---------- */
+const optText = await call('save_template', { name: 'Options test', exercises: [{ name: 'Bench Press', sets: [{ weight: 185, reps: 8, restTarget: 120, rirTarget: '1-2' }, { weight: 185, reps: 6 }],
+  options: [{ name: 'Machine Press', notes: 'Seat 4', sets: [{ weight: 140, reps: 10, rir: 1 }] }, { name: 'Dumbbell Press' }, { name: 'bench press' }] }] });
+const optE = fake.current().templates.find((t) => t.name === 'Options test')?.exercises[0];
+ok('save_template stores options, without repeating the main exercise', optE?.name === 'Bench Press' && optE.options?.map((o) => o.name).join() === 'Machine Press,Dumbbell Press', JSON.stringify(optE));
+ok('an option keeps its own sets and notes as a plan', optE?.options[0].notes === 'Seat 4' && optE.options[0].sets[0].weight === '140' && !('rir' in optE.options[0].sets[0]), JSON.stringify(optE?.options[0]));
+ok('an option without sets takes the main reps and targets, weight blank',
+  optE?.options[1].sets.length === 2 && optE.options[1].sets[0].reps === '8' && optE.options[1].sets[0].weight === '' && optE.options[1].sets[0].restTarget === 120 && optE.options[1].sets[0].rirTarget === '1–2',
+  JSON.stringify(optE?.options[1]));
+ok('save_template shows the options', optText.includes('or Machine Press') && optText.includes('workout notes: Seat 4'), optText);
+
 /* ---------- long histories ---------- */
 const before = fake.current().history;
 const oldOnes = Array.from({ length: 250 }, (_, i) => ({ dateISO: '2024-01-01', startedAt: 1704100000000 - i * 86400000, type: 'Strength',

@@ -30,6 +30,7 @@ import {
   type Exercise,
   type GymSet,
   type Template,
+  type TemplateExercise,
   type Workout
 } from './gym.js';
 
@@ -76,6 +77,28 @@ const exerciseInput = z.object({
     .describe('Give exercises done as a superset the same label (e.g. "1") and list them next to each other. Leave unset otherwise.')
 });
 
+/** Saved workouts only: several exercises to choose from in one spot. */
+const templateExerciseInput = exerciseInput.extend({
+  options: z
+    .array(
+      z.object({
+        name: z.string().trim().min(1).describe('Exercise name.'),
+        notes: z.string().optional().describe('Workout notes for this option.'),
+        sets: z
+          .array(setInput)
+          .min(1)
+          .optional()
+          .describe('Its own sets. Left out: same number of sets, reps and targets as the main exercise, weight blank.')
+      })
+    )
+    .max(7)
+    .optional()
+    .describe(
+      'Other exercises the user can pick instead in this spot, e.g. Dumbbell Press or Machine Press for Bench Press. ' +
+        'The main exercise is the first choice, so do not repeat it here. The app lists them and the user picks one.'
+    )
+});
+
 function toExercise(ex: z.infer<typeof exerciseInput>): Exercise {
   return {
     name: ex.name.trim(),
@@ -90,7 +113,22 @@ function toExercise(ex: z.infer<typeof exerciseInput>): Exercise {
  * A saved workout is a plan, not a record: the app loads its sets as the ones you'll do,
  * so a logged RIR or rest there would read as already done. Use restTarget/rirTarget.
  */
-function toTemplateExercise(ex: z.infer<typeof exerciseInput>): Exercise {
+function toTemplateExercise(ex: z.infer<typeof templateExerciseInput>): TemplateExercise {
+  const e = toPlannedExercise(ex);
+  const seen = new Set([e.name.toLowerCase()]);
+  const options: NonNullable<TemplateExercise['options']> = [];
+  for (const o of ex.options || []) {
+    const key = o.name.trim().toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const sets = o.sets || ex.sets.map((s) => ({ reps: s.reps, weight: '', restTarget: s.restTarget, rirTarget: s.rirTarget }));
+    const { name, notes, sets: planned } = toPlannedExercise({ name: o.name, notes: o.notes, sets });
+    options.push({ name, notes, sets: planned });
+  }
+  return options.length ? { ...e, options } : e;
+}
+
+function toPlannedExercise(ex: z.infer<typeof exerciseInput>): Exercise {
   const e = toExercise(ex);
   delete e.lifterNotes;   // the lifter writes these during the workout
   e.sets = e.sets.map(({ rir: _rir, rest: _rest, at: _at, ...plan }) => plan as GymSet);   // targets stay
@@ -133,6 +171,11 @@ function templateText(t: Template, unit: string): string {
     ex.sets.forEach((s, i) => lines.push(`  ${i + 1}. ${describeSet(s, unit)}`));
     if (ex.notes) lines.push(`  workout notes: ${ex.notes}`);
     if (ex.lifterNotes) lines.push(`  lifter's notes: ${ex.lifterNotes}`);
+    (ex.options || []).forEach((o) => {
+      lines.push(`  or ${o.name}`);
+      o.sets.forEach((s, i) => lines.push(`    ${i + 1}. ${describeSet(s, unit)}`));
+      if (o.notes) lines.push(`    workout notes: ${o.notes}`);
+    });
     lines.push('');
   });
   if (t.comment) lines.push(`Comment: ${t.comment}`);
@@ -181,6 +224,7 @@ export function buildServer(session: Session): McpServer {
         'numeric "id" (its startedAt timestamp). Use log_workout only for a session that already ' +
         'happened. When the user wants a workout to do later, use save_template: it appears in the ' +
         'app under Load a workout, prefilled, and the user deletes it there or via delete_template. ' +
+        'An exercise in a saved workout can carry options: other exercises the user can pick instead on the day. ' +
         'Put rest and RIR targets on each set (restTarget, rirTarget) and form cues in the exercise notes (shown as Workout notes); lifterNotes are the user\'s own notes from lifting. ' +
         'On finished sets, rir and rest are what the user actually did. The app owns in-progress ' +
         'workouts, which do not sync.'
@@ -473,12 +517,13 @@ export function buildServer(session: Session): McpServer {
         '(the app syncs when that sheet opens); loading it prefills every exercise, set and note, and ' +
         'the user can still change anything. Give each set a restTarget (rest before it) and rirTarget; ' +
         'the app shows them greyed with restTarget as the rest placeholder. Form cues go in notes (the app\'s Workout notes); leave lifterNotes for the user. ' +
+        'To let the user choose between exercises on the day, put the alternatives in that exercise\'s options. ' +
         'Reuse the user\'s existing exercise names (check exercise_history or list_workouts) so stats line up.',
       inputSchema: {
         name: z.string().trim().min(1).max(60).describe('Short name shown in the app, e.g. "Push day, Thu".'),
         type: z.enum(WORKOUT_TYPES).optional(),
         bodyParts: z.array(z.enum(BODY_PARTS)).optional(),
-        exercises: z.array(exerciseInput).min(1).max(30),
+        exercises: z.array(templateExerciseInput).min(1).max(30),
         comment: z.string().max(500).optional().describe('Prefills the workout comment in the app.'),
         replace: z
           .boolean()
@@ -488,9 +533,10 @@ export function buildServer(session: Session): McpServer {
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false }
     },
     async ({ name, type, bodyParts, exercises, comment, replace }) => {
-      const tooMany = exercises.find((ex) => ex.sets.length > 20);
-      if (tooMany) return text(`"${tooMany.name}" has ${tooMany.sets.length} sets; keep it to 20 or fewer.`);
-      const longNote = exercises.find((ex) => (ex.notes || '').length > 500);
+      const choices = exercises.flatMap((ex) => [ex, ...(ex.options || [])]);
+      const tooMany = choices.find((ex) => (ex.sets || []).length > 20);
+      if (tooMany) return text(`"${tooMany.name}" has ${tooMany.sets!.length} sets; keep it to 20 or fewer.`);
+      const longNote = choices.find((ex) => (ex.notes || '').length > 500);
       if (longNote) return text(`The notes for "${longNote.name}" are over 500 characters; shorten them.`);
 
       const now = Date.now();
