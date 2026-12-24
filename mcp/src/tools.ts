@@ -49,7 +49,7 @@ const setInput = z.object({
     .max(10)
     .nullish()
     .describe('Reps in reserve the user reported, 0 = failure. Leave unset if unknown.'),
-  rest: z.number().min(0).nullish().describe('Seconds rested before this set, if known. For a finished set only.'),
+  rest: z.number().min(0).nullish().describe('Seconds rested before this set, if known. For a finished set only. Under 15 or over 300 is ignored, as in the app.'),
   restTarget: z
     .union([z.number(), z.string()])
     .nullish()
