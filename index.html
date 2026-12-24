@@ -532,6 +532,9 @@
     background: none; color: var(--dimmer); font: 700 12px var(--font); white-space: nowrap; cursor: pointer;
   }
   .entry-clear:active { background: rgba(var(--red-rgb),.2); color: var(--text); }
+  /* how to do the picked finisher, under the chips */
+  .fin-how { flex-basis: 100%; font-size: 13px; font-weight: 500; line-height: 1.45; color: var(--cyan); }
+  .fin-how.warn { color: var(--amber); }
   /* label + value in one pill, so the label can never wrap away from its button */
   .chip {
     display: inline-flex; align-items: center; gap: 5px; max-width: 100%; min-width: 0; min-height: 34px;
@@ -710,6 +713,14 @@
   .chip-menu .mi.on { color: var(--pink); background: rgba(var(--pink-rgb),.08); }
   .chip-menu .mi:active { background: rgba(var(--ink-rgb),.06); }
   .chip-menu .mi .tick { margin-left: auto; font-size: 14px; }
+  .chip-menu.finishers { width: min(340px, calc(100vw - 20px)); overscroll-behavior: contain; }
+  .chip-menu .mh {
+    padding: 12px 16px 6px; border-top: 1px solid rgba(var(--ink-rgb),.06);
+    font-size: 12px; font-weight: 800; color: var(--dim);
+  }
+  .chip-menu .mi .ml { font-size: 14px; }
+  .chip-menu .mi small { display: block; margin-top: 2px; font-size: 13px; font-weight: 500; line-height: 1.4; color: var(--dim); }
+  .chip-menu .mi.off .ml { color: var(--dim); }
 
   /* ---------- summary + history cards ---------- */
   .summary-stats { display: flex; gap: 10px; }
@@ -1380,7 +1391,21 @@ const MACHINE_NATURE = ["Leg Press","Single Leg Press","Hack Squat","Belt Squat"
   "Seated Leg Curl","Lying Leg Curl","Standing Leg Curl","Seated Calf Raise","Hip Abduction","Hip Adduction","Pec Deck"];
 
 const SET_TYPES = { working: 'Working set', warmup: 'Warm up set' };
-const EXTRAS = { assisted: 'Assisted Reps', drop: 'Drop Sets', restpause: 'Rest/Pause', half: 'Half Reps' };
+// finishers (set tags) — keep the keys in step with EXTRAS in mcp/src/gym.ts
+const EXTRAS = {
+  rack: 'Strip the Rack', stack: 'Strip the Stack', restpause: 'Rest-Pause / Myo-Reps',
+  lengthened: 'Lengthened Partials', mechdrop: 'Mechanical Drop', twentyones: '21s', giant: 'Giant Set',
+  drop: 'Drop Sets', half: 'Half Reps', assisted: 'Assisted Reps'
+};
+const FINISHER_HOW = {
+  rack: 'Go to near-failure, step down 5 lb on the rack, repeat 3–4 times. At home: 30 → 15 → 8.',
+  stack: 'Go to near-failure, move the pin down 10 lb, go again. 2–3 drops.',
+  restpause: 'One set of about 15, then 3–4 mini-sets of 4–5 reps with 10–15 seconds between them.',
+  lengthened: 'After your last full rep, do 5–8 half reps in the stretched half.',
+  mechdrop: 'Same weight: when you’re done, switch to an easier version and keep going.',
+  twentyones: '7 bottom-half reps, 7 top-half reps, then 7 full reps.',
+  giant: '3 exercises back to back. Use + Superset to log them together.'
+};
 const TEMPOS = { paused: 'Paused', longpause: 'Long Pause' };
 const GRIPS = {
   'lat pulldown': { 'wide grip': 'Wide', 'neutral grip': 'Neutral', 'underhand grip': 'Underhand' },
@@ -1743,7 +1768,7 @@ function lastMuscleWorkout(m) {
   for (const w of store.history) if (workingSetsForMuscle(w, m) > 0) return w;
   return null;
 }
-// a "finisher" = a working set carrying an intensity tag (Drop Sets / Rest-Pause / Half Reps / Assisted Reps)
+// a "finisher" = a working set carrying an intensity tag (any EXTRAS key)
 function finisherSetsForMuscle(w, m) {
   let n = 0;
   (w.exercises || []).forEach(ex => {
@@ -2187,8 +2212,14 @@ function renderSupersetCount() {
 }
 
 /* ================= load a workout plan (paste JSON from Claude, or shorthand) ================= */
-// longest aliases first so "rest pause" wins before "rest"
+// longest aliases first so "rest pause" wins before "rest" and "mechanical drop set" before "drop set"
 const TAG_ALIASES = [
+  ['strip the rack', 'rack'], ['rack', 'rack'], ['strip the stack', 'stack'], ['stack', 'stack'],
+  ['rest-pause / myo-reps', 'restpause'], ['myo-reps', 'restpause'], ['myo reps', 'restpause'], ['myoreps', 'restpause'], ['myo', 'restpause'],
+  ['lengthened partials', 'lengthened'], ['lengthened', 'lengthened'], ['partials', 'lengthened'],
+  ['mechanical drop sets', 'mechdrop'], ['mechanical drop set', 'mechdrop'], ['mechanical drop', 'mechdrop'], ['mechdrop', 'mechdrop'],
+  ['twentyones', 'twentyones'], ['21s', 'twentyones'],
+  ['giant sets', 'giant'], ['giant set', 'giant'], ['giant', 'giant'],
   ['assisted reps', 'assisted'], ['assisted', 'assisted'], ['assist', 'assisted'],
   ['rest-pause', 'restpause'], ['rest pause', 'restpause'], ['restpause', 'restpause'], ['rp', 'restpause'],
   ['drop sets', 'drop'], ['drop set', 'drop'], ['dropset', 'drop'], ['drops', 'drop'], ['drop', 'drop'], ['ds', 'drop'],
@@ -2920,6 +2951,61 @@ function attrChip(ref, kind, label, value, onClass) {
   return `<button class="chip ${onClass}" onclick="openChipMenu(event, '${ref}', '${kind}')">` +
     `<span class="ck">${label}</span><span class="cv">${escapeHtml(value)}</span><span class="caret">▾</span></button>`;
 }
+/* ---------- which finishers suit an exercise ---------- */
+// { good: true } = made for it · { skip: 'why' } = leave it off this one · {} = no strong view
+function finisherFit(key, name) {
+  const n = String(name || '').toLowerCase();
+  if (!n.trim()) return {};
+  const legs = /\bleg\b|calf|squat/.test(n);
+  const curl = /curl/.test(n) && !/leg curl/.test(n);
+  const lateral = /lateral/.test(n);
+  const pushdown = /push ?down/.test(n);
+  const triExt = !legs && (/skull crusher/.test(n) || (/extension/.test(n) && /tricep|overhead/.test(n)));
+  const press = !legs && !pushdown && /press|bench|push ?up|\bdips?\b|\bohp\b/.test(n);
+  const fly = /\bfl(y|ye|yes|ies)\b|crossover|pec deck/.test(n);
+  const smith = /smith/.test(n);
+  const stack = !smith && (isMachineExercise(n) || pushdown || /cable|pulldown|bayesian|face pull/.test(n));
+  const freeWeight = !stack && !smith && !/barbell|ez bar/.test(n);   // "Hammer Curl", "Lateral Raise" = dumbbells
+  switch (key) {
+    case 'rack':
+      if (press) return { skip: 'not on presses' };
+      if (triExt && freeWeight && (!/skull/.test(n) || /dumbbell|\bdb\b/.test(n))) return { skip: 'gym dumbbells are too wide for extensions' };
+      return { good: freeWeight && (curl || lateral) };
+    case 'stack': return { good: stack && (pushdown || curl || lateral || /leg curl/.test(n)) };
+    case 'restpause': return { good: stack };
+    case 'lengthened':
+      if (press || fly) return { skip: 'protect your shoulder' };
+      return { good: /bayesian|leg curl|leg extension|calf|pulldown/.test(n) || (curl && /incline/.test(n)) || (triExt && /overhead/.test(n)) };
+    case 'mechdrop': return { good: (curl && /incline/.test(n)) || (lateral && !/machine/.test(n)) || (triExt && /overhead/.test(n)) };
+    case 'twentyones': return curl ? { good: true } : { skip: 'biceps curls only' };
+    case 'giant': return { good: ['Biceps', 'Triceps'].includes(primaryMuscle(n)) };
+  }
+  return {};
+}
+// how to do it, naming the easier version for the exercise you're on
+function finisherHow(key, name) {
+  if (key === 'mechdrop' && finisherFit(key, name).good) {
+    const n = name.toLowerCase();
+    const to = /lateral/.test(n) ? 'Lean-away raises first, then stand upright'
+      : /curl/.test(n) ? 'Incline curls first, then standing curls' : 'Overhead extensions first, then pushdowns';
+    return to + '. Same weight, no rest.';
+  }
+  return FINISHER_HOW[key] || '';
+}
+// the finisher picker: the ones made for this exercise first, the ones to leave off last
+function finisherOptions(s, name) {
+  const all = Object.keys(EXTRAS).map(k => ({ k, fit: finisherFit(k, name) }));
+  const good = all.filter(o => o.fit.good), skip = all.filter(o => o.fit.skip);
+  const rest = all.filter(o => !o.fit.good && !o.fit.skip);
+  const rows = (list, head) => list.map((o, i) => ({
+    v: o.k, label: EXTRAS[o.k], on: s.extra === o.k, head: i ? '' : head,
+    sub: o.fit.skip ? 'Skip here: ' + o.fit.skip : finisherHow(o.k, name), off: !!o.fit.skip
+  }));
+  return [
+    { v: null, label: 'No Tag', on: !EXTRAS[s.extra] },
+    ...rows(good, 'Good for this exercise'), ...rows(rest, good.length ? 'Other finishers' : ''), ...rows(skip, 'Leave off this exercise')
+  ];
+}
 function chipButtons(s, ref) {
   const exName = exNameForKey(ref);
   const chips = [
@@ -2928,6 +3014,9 @@ function chipButtons(s, ref) {
   ];
   if (exName && isMachineExercise(exName)) chips.push(attrChip(ref, 'brand', 'Machine', s.brand || '—', s.brand ? 'brand-on' : ''));
   if (gripsForExercise(exName)) chips.push(attrChip(ref, 'grip', 'Grip', gripLabel(s, exName) || '—', s.grip ? 'grip-on' : ''));
+  const skip = finisherFit(s.extra, exName).skip;
+  const how = skip ? 'Best skipped here: ' + skip + '.' : finisherHow(s.extra, exName);
+  if (how) chips.push(`<div class="fin-how${skip ? ' warn' : ''}">${escapeHtml(how)}</div>`);
   return chips.join('');
 }
 function isPendingKey(ref) { return ref === 'pending' || /^q\d+$/.test(ref); }
@@ -3608,18 +3697,21 @@ function openChipMenu(e, i, kind) {
       ...Object.entries(grips).map(([k, v]) => ({ v: k, label: v, on: s.grip === k }))
     ];
   } else {
-    options = [
-      { v: null, label: 'No Tag', on: !EXTRAS[s.extra] },
-      ...Object.keys(EXTRAS).map(k => ({ v: k, label: EXTRAS[k], on: s.extra === k }))
-    ];
+    options = finisherOptions(s, exNameForKey(i));
   }
 
   const m = document.createElement('div');
-  m.className = 'chip-menu';
+  m.className = 'chip-menu' + (kind === 'extra' ? ' finishers' : '');
   options.forEach(o => {
+    if (o.head) {
+      const h = document.createElement('div');
+      h.className = 'mh';
+      h.textContent = o.head;
+      m.appendChild(h);
+    }
     const d = document.createElement('div');
-    d.className = 'mi' + (o.on ? ' on' : '');
-    d.innerHTML = (o.flame ? FLAME + ' ' : '') + escapeHtml(o.label) + (o.on ? '<span class="tick">✓</span>' : '');
+    d.className = 'mi' + (o.on ? ' on' : '') + (o.off ? ' off' : '');
+    d.innerHTML = (o.flame ? FLAME + ' ' : '') + (o.sub ? `<span class="ml">${escapeHtml(o.label)}<small>${escapeHtml(o.sub)}</small></span>` : escapeHtml(o.label)) + (o.on ? '<span class="tick">✓</span>' : '');
     d.onclick = ev => { ev.stopPropagation(); applyChip(i, kind, o.v); };
     m.appendChild(d);
   });
@@ -3841,7 +3933,7 @@ function workoutMetaStr(w) {
     .filter(Boolean).join(' · ');
 }
 function setChipHtml(s) {
-  const tech = EXTRAS[s.extra] ? ` <span class="tech-tag">${EXTRAS[s.extra].toUpperCase()}</span>` : '';
+  const tech = EXTRAS[s.extra] ? ` <span class="tech-tag">${escapeHtml(EXTRAS[s.extra].toUpperCase())}</span>` : '';
   const grip = s.grip ? ` <span class="tech-tag">${escapeHtml(s.grip.toUpperCase())}</span>` : '';
   const tempo = s.tempo && TEMPOS[s.tempo] ? ` <span class="tech-tag">${TEMPOS[s.tempo].toUpperCase()}</span>` : '';
   const brand = s.brand ? ` <span class="tech-tag">${escapeHtml(s.brand.toUpperCase())}</span>` : '';

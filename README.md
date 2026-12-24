@@ -1,7 +1,7 @@
 # Gym Tracker
 
 A phone-first workout logger. Log exercises, sets and set-tags (warm-up, max set, drop sets,
-rest/pause, half reps), review a session before recording it, and sync across devices.
+rest-pause, lengthened partials, 21s and other finishers), review a session before recording it, and sync across devices.
 
 - **Single self-contained file** — `index.html`, no build step, no bundler.
 - **Works offline.** Everything is logged to the browser's `localStorage` first; the cloud is

@@ -39,7 +39,20 @@ const text = (s: string) => ({ content: [{ type: 'text' as const, text: s }] });
 const setInput = z.object({
   reps: z.union([z.number(), z.string()]).describe('Reps performed, e.g. 8'),
   weight: z.union([z.number(), z.string()]).describe('Weight used, in the profile unit. Use 0 for bodyweight.'),
-  extra: z.enum(EXTRAS).nullish().describe('Optional set tag.'),
+  extra: z
+    .enum(EXTRAS)
+    .nullish()
+    .describe(
+      'Optional finisher on this set. ' +
+        'rack = strip the rack: near-failure, down 5 lb, repeat 3-4 times; dumbbell curls, hammer curls, laterals; not presses or dumbbell triceps extensions. ' +
+        'stack = strip the stack: pin down 10 lb, 2-3 drops; pushdowns, machine curls, machine laterals, leg curls. ' +
+        'restpause = rest-pause or myo-reps: about 15 reps, then 3-4 mini-sets of 4-5 with 10-15 s rest; best on machines and cables. ' +
+        'lengthened = lengthened partials: 5-8 half reps in the stretched half after the last full rep; Bayesian and incline curls, overhead extensions, leg curls, leg extensions, calf raises, pulldowns; never presses or flies. ' +
+        'mechdrop = mechanical drop: same weight, easier version; incline into standing curl, lean-away into upright lateral, overhead extension into pushdown. ' +
+        'twentyones = 21s: 7 bottom-half, 7 top-half, 7 full reps; biceps curls only. ' +
+        'giant = giant set: 3 exercises back to back on arm days; also give them the same superset label. ' +
+        'drop = other drop set, half = half reps, assisted = assisted reps.'
+    ),
   grip: z.string().nullish().describe('Grip type for cable machines, e.g. "wide grip", "neutral grip", "rope".'),
   brand: z.string().nullish().describe('Machine brand, e.g. "Hammer Strength", "Life Fitness".'),
   tempo: z.enum(TEMPO_KEYS).nullish().describe('Rep tempo: paused or long pause. Leave unset for normal.'),
