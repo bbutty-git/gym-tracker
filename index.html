@@ -37,9 +37,10 @@
     --border: rgba(255,255,255,.07);
     --border2: rgba(255,255,255,.12);
     --text: #ffffff;
-    --dim: rgba(255,255,255,.45);
-    --dimmer: rgba(255,255,255,.35);
-    --pink: #F72585;
+    --dim: rgba(255,255,255,.68);
+    --dimmer: rgba(255,255,255,.6);
+    --pink: #F72585;       /* text, icons, outlines */
+    --pink-btn: #DB1A70;   /* behind white text: the brighter pink is too light to read on */
     --pink-soft: rgba(247,37,133,.15);
     --pink-line: rgba(247,37,133,.5);
     --amber: #FFB454;
@@ -62,7 +63,8 @@
     --red-text: #ff8a84;
     --soft: rgba(var(--ink-rgb),.55);
     --on-accent-soft: rgba(255,255,255,.78);
-    --pink-press: #d91a71;
+    --on-green: #0B0B0D;          /* the tick on a done set */
+    --pink-press: #B8145D;
     --press: #24242b;
     --press-deep: #141418;
     --pop: #232329;               /* menus and toasts floating over the page */
@@ -90,6 +92,7 @@
     --dim: #616661;
     --dimmer: #686D68;
     --pink: #008029;
+    --pink-btn: #008029;
     --pink-soft: #E9F6EC;
     --pink-line: rgba(0,128,41,.4);
     --amber: #8F5600;
@@ -109,6 +112,7 @@
     --red-text: #B3261E;
     --soft: #5C615C;
     --on-accent-soft: rgba(255,255,255,.9);
+    --on-green: #ffffff;
     --pink-press: #006620;
     --press: #ECEEEB;
     --press-deep: #E9ECE8;
@@ -164,8 +168,8 @@
   .icon-btn:active { background: var(--press); transform: scale(0.95); }
   .btn-primary {
     display: block; width: 100%; border: none; cursor: pointer; font-family: inherit;
-    background: var(--pink); color: #fff; border-radius: 16px; padding: 16px;
-    text-align: center; font-size: 15px; font-weight: 700;
+    background: var(--pink-btn); color: #fff; border-radius: 16px; padding: 16px;
+    text-align: center; font-size: 16px; font-weight: 700;
     box-shadow: var(--glow);
     min-height: 50px; display: flex; align-items: center; justify-content: center; transition: all 0.15s ease;
   }
@@ -179,8 +183,8 @@
   }
   .btn-outline:active { background: var(--surface); }
   .unit-toggle { display: flex; background: var(--track); border-radius: 99px; padding: 3px; cursor: pointer; flex-shrink: 0; }
-  .unit-toggle span { padding: 5px 12px; border-radius: 99px; font-size: 11px; font-weight: 700; color: var(--dim); }
-  .unit-toggle span.on { background: var(--pink); color: #fff; }
+  .unit-toggle span { padding: 5px 12px; border-radius: 99px; font-size: 12px; font-weight: 700; color: var(--dim); }
+  .unit-toggle span.on { background: var(--pink-btn); color: #fff; }
   .section-label { font-size: 12px; font-weight: 800; letter-spacing: .08em; color: var(--dim); text-transform: uppercase; }
   .toast {
     position: fixed; bottom: 32px; left: 50%; transform: translateX(-50%);
@@ -197,19 +201,19 @@
     position: relative;
   }
   .date-card .d-label { font-size: 13px; font-weight: 600; }
-  .date-card .d-change { margin-left: auto; font-size: 11px; font-weight: 600; color: var(--dimmer); }
+  .date-card .d-change { margin-left: auto; font-size: 12px; font-weight: 600; color: var(--dimmer); }
   .date-card input[type=date] { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; }
 
   /* ---------- home / start page ---------- */
   .greet-day { font-size: 13px; font-weight: 600; color: var(--dim); }
   .greet-h { font-size: clamp(21px, 6.4vw, 26px); font-weight: 800; line-height: 1.1; margin-top: 2px; white-space: nowrap; }
   .start-btn {
-    background: var(--pink); border: none; width: 100%; cursor: pointer; font-family: inherit; color: #fff;
+    background: var(--pink-btn); border: none; width: 100%; cursor: pointer; font-family: inherit; color: #fff;
     border-radius: 18px; padding: 20px; text-align: center; box-shadow: var(--glow-lg);
   }
   .start-btn:active { background: var(--pink-press); }
   .start-btn .t { font-size: 17px; font-weight: 800; }
-  .start-btn .s { font-size: 11px; font-weight: 600; color: var(--on-accent-soft); margin-top: 3px; }
+  .start-btn .s { font-size: 12px; font-weight: 600; color: var(--on-accent-soft); margin-top: 3px; }
   .sync-hint {
     display: flex; align-items: center; gap: 8px; justify-content: center;
     font-size: 12px; font-weight: 600; color: var(--amber); cursor: pointer; padding: 8px 0; min-height: 36px; transition: opacity 0.15s ease;
@@ -223,19 +227,19 @@
   .sel-row { display: flex; gap: 10px; }
   .sel-box { flex: 1; min-width: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 11px 13px; cursor: pointer; }
   .sel-box.open { border-color: var(--pink); box-shadow: inset 0 0 0 1px var(--pink); }
-  .sel-box .sel-label { font-size: 9px; font-weight: 700; letter-spacing: .12em; color: var(--dim); text-transform: uppercase; }
+  .sel-box .sel-label { font-size: 12px; font-weight: 700; letter-spacing: .12em; color: var(--dim); text-transform: uppercase; }
   .sel-box.open .sel-label { color: var(--pink); }
   .sel-box .sel-value { display: flex; align-items: center; gap: 6px; margin-top: 5px; }
   .sel-box .sel-value > span:first-child { font-size: 13px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #type-value.amber { color: var(--amber); }
   #bp-value.placeholder, #type-value.placeholder { color: var(--dim); }
-  .sel-box .sel-value .caret { font-size: 10px; font-weight: 600; color: var(--dim); margin-left: auto; flex-shrink: 0; }
+  .sel-box .sel-value .caret { font-size: 12px; font-weight: 600; color: var(--dim); margin-left: auto; flex-shrink: 0; }
   .bp-panel { display: none; background: var(--pop); border: 1px solid var(--border2); border-radius: 16px; padding: 14px; box-shadow: var(--pop-shadow, 0 16px 40px rgba(0,0,0,.5)); }
   .bp-panel.open { display: block; }
   .bp-pills { display: flex; flex-wrap: wrap; gap: 8px; }
   .bp-pill { border: 1px solid rgba(var(--ink-rgb),.15); border-radius: 99px; padding: 10px 16px; font: 600 13px var(--font); color: rgba(var(--ink-rgb),.7); background: transparent; cursor: pointer; min-height: 40px; display: flex; align-items: center; justify-content: center; transition: all 0.15s ease; }
   .bp-pill.on { background: var(--pink-soft); border-color: var(--pink-line); color: var(--pink); font-weight: 700; }
-  .bp-done { margin-top: 14px; background: var(--pink); border-radius: 12px; padding: 14px 16px; text-align: center; font: 700 13px var(--font); color: #fff; cursor: pointer; min-height: 44px; display: flex; align-items: center; justify-content: center; transition: all 0.15s ease; }
+  .bp-done { margin-top: 14px; background: var(--pink-btn); border-radius: 12px; padding: 14px 16px; text-align: center; font: 700 13px var(--font); color: #fff; cursor: pointer; min-height: 44px; display: flex; align-items: center; justify-content: center; transition: all 0.15s ease; }
   .bp-done:active { background: var(--pink-press); }
   .confirm-backdrop { align-items: center !important; padding: 20px; }
   .confirm-card {
@@ -251,7 +255,7 @@
   .reco-redo { margin-top: 10px; font-size: 12px; font-weight: 700; color: var(--pink); cursor: pointer; padding: 8px 0; min-height: 36px; display: flex; align-items: center; transition: opacity 0.15s ease; }
   .reco-redo:active { opacity: 0.7; }
   .reco-line + .reco-line { margin-top: 10px; }
-  .reco-feel { font-size: 11px; font-weight: 800; color: var(--pink); letter-spacing: .03em; }
+  .reco-feel { font-size: 12px; font-weight: 800; color: var(--pink); letter-spacing: .03em; }
   .reco-base { font-weight: 600; color: var(--dimmer); }
   /* load a workout plan */
   .load-btn {
@@ -261,7 +265,7 @@
   }
   .load-btn:active { background: var(--pink-soft); }
   /* saved workouts (templates Claude saved) */
-  .tpl-sync { font-size: 11px; font-weight: 600; color: var(--dimmer); min-height: 14px; margin: 10px 0 6px; }
+  .tpl-sync { font-size: 12px; font-weight: 600; color: var(--dimmer); min-height: 14px; margin: 10px 0 6px; }
   .tpl-list { display: flex; flex-direction: column; gap: 8px; }
   .tpl-empty { font-size: 12px; font-weight: 600; color: var(--dimmer); line-height: 1.5; padding: 4px 0; }
   .tpl-row {
@@ -271,11 +275,11 @@
   .tpl-main { flex: 1; min-width: 0; padding: 8px 0; }
   .tpl-load {
     flex-shrink: 0; height: 40px; padding: 0 18px; border-radius: 10px; border: 0; cursor: pointer;
-    background: var(--pink); color: #fff; font: 800 13px var(--font);
+    background: var(--pink-btn); color: #fff; font: 800 13px var(--font);
   }
   .tpl-load:active { opacity: .8; }
-  .tpl-name { font-size: 13.5px; font-weight: 800; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .tpl-meta { margin-top: 3px; font-size: 11px; font-weight: 600; color: var(--dimmer); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tpl-name { font-size: 13px; font-weight: 800; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tpl-meta { margin-top: 3px; font-size: 12px; font-weight: 600; color: var(--dimmer); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tpl-del {
     flex-shrink: 0; width: 44px; height: 44px; border-radius: 10px; background: none; border: 0;
     color: var(--dimmer); font-size: 17px; cursor: pointer; display: flex; align-items: center; justify-content: center;
@@ -292,10 +296,11 @@
     display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; max-width: 72%; min-width: 0; height: 36px;
     scroll-snap-align: start; touch-action: manipulation;
     background: var(--deep); border: 1px solid var(--border); border-radius: 99px; padding: 0 11px;
-    font: 700 11.5px var(--font); color: rgba(var(--ink-rgb),.75); cursor: pointer; white-space: nowrap;
+    font: 700 12px var(--font); color: rgba(var(--ink-rgb),.75); cursor: pointer; white-space: nowrap;
   }
   .exd-chip .n { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  .exd-chip .c { flex-shrink: 0; color: var(--pink); }
+  .exd-chip .c { flex-shrink: 0; color: var(--dim); }
+  .exd-chip .c.all { color: var(--green); }
   .exd-chip:active { background: var(--pink-soft); border-color: var(--pink-line); color: var(--text); }
   .exd-chip.on { background: var(--pink-soft); border-color: var(--pink); color: var(--text); cursor: default; }
   .exd-chip.todo { background: none; border-style: dashed; color: var(--dimmer); }
@@ -304,12 +309,12 @@
     display: flex; align-items: center; gap: 8px; margin-top: 9px;
     background: var(--deep); border: 1px solid var(--border); border-radius: 10px; padding: 7px 8px 7px 11px;
   }
-  .plan-next .pn-t { flex: 1; min-width: 0; font-size: 11.5px; font-weight: 700; color: rgba(var(--ink-rgb),.75);
+  .plan-next .pn-t { flex: 1; min-width: 0; font-size: 12px; font-weight: 700; color: rgba(var(--ink-rgb),.75);
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .plan-next .pn-n { font-size: 10px; font-weight: 800; color: var(--dimmer); flex-shrink: 0; }
+  .plan-next .pn-n { font-size: 12px; font-weight: 800; color: var(--dimmer); flex-shrink: 0; }
   .plan-next .pn-skip {
     flex-shrink: 0; background: none; border: 1px solid var(--border2); color: var(--dimmer);
-    border-radius: 8px; padding: 5px 9px; font: 700 10.5px var(--font); cursor: pointer;
+    border-radius: 8px; padding: 5px 9px; font: 700 12px var(--font); cursor: pointer;
   }
   .plan-next .pn-skip:active { background: var(--surface); color: var(--text); }
   /* 1–5 "how do you feel" scale */
@@ -325,7 +330,7 @@
   .feel-opt:active .fn { color: #fff; }
   .feel-legend {
     display: flex; justify-content: space-between; margin-top: 7px;
-    font-size: 10.5px; font-weight: 700; color: var(--dimmer); letter-spacing: .02em;
+    font-size: 12px; font-weight: 700; color: var(--dimmer); letter-spacing: .02em;
   }
   /* lifting lock */
   .lift-btn {
@@ -352,7 +357,7 @@
     font: 800 15px var(--font); cursor: pointer; touch-action: none;
   }
   .lift-unlock-label { position: relative; z-index: 1; }
-  .lift-unlock.armed { background: var(--pink); color: #fff; }
+  .lift-unlock.armed { background: var(--pink-btn); color: #fff; }
   .lift-unlock.armed .lift-unlock-label::after { content: ' — tap again'; }
   .brand-opt {
     display: block; width: 100%; cursor: pointer; font-family: inherit;
@@ -362,21 +367,21 @@
   .brand-opt:active { background: rgba(var(--pink-rgb),.3); }
   .brand-opt.none { background: transparent; border-color: rgba(var(--ink-rgb),.15); color: rgba(var(--ink-rgb),.7); font-weight: 600; }
   .ml-sugg-row {
-    padding: 12px 14px; font-size: 12.5px; font-weight: 600; color: var(--pink);
+    padding: 12px 14px; font-size: 13px; font-weight: 600; color: var(--pink);
     cursor: pointer; border-top: 1px solid rgba(var(--ink-rgb),.06);
   }
   .ml-sugg-row:active { background: rgba(var(--pink-rgb),.08); }
   .last-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 14px; }
   .last-card .lh { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
   .last-card .lh .d { font-size: 14px; font-weight: 700; }
-  .last-card .lh .m { font-size: 11px; font-weight: 600; color: var(--dimmer); }
+  .last-card .lh .m { font-size: 12px; font-weight: 600; color: var(--dimmer); }
   .last-chips { display: flex; gap: 6px; margin-top: 9px; flex-wrap: wrap; }
-  .last-chip { background: var(--deep); border-radius: 99px; padding: 5px 10px; font-size: 11px; font-weight: 600; color: rgba(var(--ink-rgb),.7); }
-  .last-empty { font-size: 12.5px; font-weight: 500; color: var(--dim); line-height: 1.5; }
+  .last-chip { background: var(--deep); border-radius: 99px; padding: 5px 10px; font-size: 12px; font-weight: 600; color: rgba(var(--ink-rgb),.7); }
+  .last-empty { font-size: 13px; font-weight: 500; color: var(--dim); line-height: 1.5; }
   .stat-row { display: flex; gap: 10px; }
   .stat { flex: 1; min-width: 0; background: var(--surface); border-radius: 14px; padding: 12px 6px; text-align: center; }
   .stat .num { font-size: 18px; font-weight: 800; }
-  .stat .lbl { font-size: 9px; font-weight: 600; letter-spacing: .1em; color: var(--dim); margin-top: 2px; white-space: nowrap; }
+  .stat .lbl { font-size: 12px; font-weight: 600; letter-spacing: .1em; color: var(--dim); margin-top: 2px; white-space: nowrap; }
   .link-row {
     display: flex; align-items: center; justify-content: center; gap: 8px; padding: 4px 0;
     font-size: 13px; font-weight: 600; color: var(--soft); cursor: pointer;
@@ -388,10 +393,10 @@
     border: 1px solid rgba(var(--amber-rgb),.35); border-radius: 16px; padding: 14px;
   }
   .deload-card .dl-icon { width: 44px; height: 44px; border-radius: 14px; background: rgba(var(--amber-rgb),.12); display: grid; place-items: center; flex-shrink: 0; }
-  .deload-card .dl-label { font-size: 10px; font-weight: 700; letter-spacing: .1em; color: var(--dim); text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .deload-card .dl-label { font-size: 12px; font-weight: 700; letter-spacing: .1em; color: var(--dim); text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .deload-card .dl-sub { display: flex; align-items: baseline; gap: 8px; min-width: 0; margin-top: 1px; }
   .deload-card .dl-value { flex-shrink: 0; font-size: 20px; font-weight: 800; color: var(--amber); }
-  .deload-card .dl-date { min-width: 0; font-size: 11px; font-weight: 600; color: var(--dimmer); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .deload-card .dl-date { min-width: 0; font-size: 12px; font-weight: 600; color: var(--dimmer); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .deload-card .dl-reset {
     background: rgba(var(--amber-rgb),.1); border: 1px solid rgba(var(--amber-rgb),.3); color: var(--amber);
     width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center;
@@ -410,7 +415,7 @@
   .bp-cell.stale .n { color: var(--stale); }
   .bp-cell.never .n { color: var(--dimmer); font-size: 15px; }
   .bp-cell .bpn { font-size: 12px; font-weight: 700; }
-  .bp-cell .bpd { font-size: 10px; font-weight: 500; color: var(--dim); margin-top: 1px; }
+  .bp-cell .bpd { font-size: 12px; font-weight: 500; color: var(--dim); margin-top: 1px; }
 
   /* ---------- log screen ---------- */
   .ex-card {
@@ -418,8 +423,8 @@
     padding: 16px; display: flex; flex-direction: column; gap: 12px;
   }
   .ex-card-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-width: 0; }
-  .ex-count { flex-shrink: 0; font-size: 10px; font-weight: 700; letter-spacing: .14em; color: var(--pink); }
-  .ex-prev { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; font-weight: 600; color: var(--dimmer); }
+  .ex-count { flex-shrink: 0; font-size: 12px; font-weight: 700; letter-spacing: .1em; color: var(--dim); }
+  .ex-prev { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 600; color: var(--dimmer); }
   .ex-name-wrap { position: relative; }
   .ex-name-field {
     display: flex; align-items: center; gap: 10px; background: var(--deep);
@@ -431,7 +436,7 @@
   /* a textarea so long names wrap onto a second line instead of being cut off */
   .ex-name-field textarea {
     flex: 1; min-width: 0; display: block; background: none; border: none; outline: none; resize: none; overflow: hidden;
-    padding: 13px 0; font: 600 16px/1.3 var(--font); color: var(--text);
+    padding: 13px 0; font: 700 20px/1.3 var(--font); color: var(--text);
   }
   .ex-name-field textarea::placeholder { color: var(--dimmer); }
   .ex-clear { display: none; flex-shrink: 0; width: 40px; height: 40px; place-items: center; background: none; border: none; color: var(--dimmer); font-size: 15px; cursor: pointer; border-radius: 8px; }
@@ -448,7 +453,7 @@
   .ac-item:active { background: rgba(var(--ink-rgb),.08); }
   .ac-item .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ac-item .hl { color: var(--pink); font-weight: 700; }
-  .ac-item .meta { font-size: 11px; font-weight: 500; color: var(--dim); white-space: nowrap; }
+  .ac-item .meta { font-size: 12px; font-weight: 500; color: var(--dim); white-space: nowrap; }
   .ac-item.add { color: var(--pink); }
   .ac-item.add .plus { width: 16px; text-align: center; font-weight: 700; }
 
@@ -464,22 +469,22 @@
   .set-row.logged:active { background: var(--press-deep); }
   .set-row .top { display: flex; align-items: center; gap: 8px; min-width: 0; }
   .set-num {
-    width: 24px; height: 24px; border-radius: 8px; background: var(--pink-soft);
-    color: var(--pink); display: grid; place-items: center; font-size: 11px; font-weight: 700;
+    width: 24px; height: 24px; border-radius: 8px; background: rgba(var(--ink-rgb),.08);
+    color: var(--text); display: grid; place-items: center; font-size: 13px; font-weight: 700;
     flex-shrink: 0;
   }
-  .set-num.muted { background: rgba(var(--ink-rgb),.08); color: rgba(var(--ink-rgb),.6); }
+  .set-num.muted { color: var(--dim); }
   .set-del {
     background: none; border: none; color: var(--dimmer); cursor: pointer; font-size: 15px; line-height: 1;
     width: 38px; height: 38px; border-radius: 8px; flex-shrink: 0; display: grid; place-items: center;
   }
   .set-del:active { background: rgba(var(--red-rgb),.2); }
-  .set-row .sv { font-size: 15px; font-weight: 700; white-space: nowrap; }
+  .set-row .sv { font-size: 18px; font-weight: 700; white-space: nowrap; }
   .set-row .sv.wt { margin-left: auto; }
-  .set-row .u { font-size: 11px; font-weight: 500; color: var(--dim); }
+  .set-row .u { font-size: 13px; font-weight: 500; color: var(--dim); }
   .set-tags { display: flex; flex-wrap: wrap; gap: 5px; padding: 0 8px 4px 32px; min-width: 0; }
   .set-tag {
-    font-size: 10.5px; font-weight: 700; padding: 3px 8px; border-radius: 99px; border: 1px solid;
+    font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 99px; border: 1px solid;
     white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis;
   }
   .set-tag.extra { color: var(--cyan); background: rgba(var(--cyan-rgb),.1); border-color: rgba(var(--cyan-rgb),.3); }
@@ -491,7 +496,7 @@
   .set-tag.rest { color: var(--dim); background: rgba(var(--ink-rgb),.05); border-color: rgba(var(--ink-rgb),.14); }
   /* RIR + rest: optional fields under each set, fill in only if you want */
   .set-extra { display: flex; align-items: center; gap: 6px; min-width: 0; }
-  .set-extra .xl { flex-shrink: 0; font-size: 9px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
+  .set-extra .xl { flex-shrink: 0; font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
   .set-extra input {
     height: 36px; padding: 0 6px; text-align: center; min-width: 0;
     background: var(--inset); border: 1px solid rgba(var(--ink-rgb),.1); border-radius: 9px;
@@ -502,9 +507,10 @@
   .set-extra .x-rir { width: 46px; flex: 0 0 46px; }
   .set-extra .x-rest { width: 66px; flex: 0 0 66px; }
   .set-extra .gap { width: 6px; flex-shrink: 0; }
+  .set-row.editing .set-extra { flex-wrap: wrap; }
   .rest-all {
     margin-left: auto; flex-shrink: 0; height: 36px; padding: 0 8px; border: none; border-radius: 8px; background: none;
-    color: var(--pink); font: 700 11.5px var(--font); white-space: nowrap; cursor: pointer;
+    color: var(--pink); font: 700 12px var(--font); white-space: nowrap; cursor: pointer;
   }
   .rest-all:active { background: var(--pink-soft); }
   .set-row .top input {
@@ -516,14 +522,14 @@
   .set-row .top input::placeholder { color: var(--dimmer); }
   .next-set-btn {
     flex-shrink: 0; height: 44px; padding: 0 12px; border: none; border-radius: 10px;
-    background: var(--pink); color: #fff; font: 700 13px var(--font); white-space: nowrap;
+    background: var(--pink-btn); color: #fff; font: 700 16px var(--font); white-space: nowrap;
     cursor: pointer; display: flex; align-items: center; justify-content: center; transition: background .15s ease;
   }
   .next-set-btn:active { background: var(--pink-press); }
   .chip-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
   .entry-clear {
     margin-left: auto; flex-shrink: 0; height: 34px; padding: 0 8px; border: none; border-radius: 8px;
-    background: none; color: var(--dimmer); font: 700 11.5px var(--font); white-space: nowrap; cursor: pointer;
+    background: none; color: var(--dimmer); font: 700 12px var(--font); white-space: nowrap; cursor: pointer;
   }
   .entry-clear:active { background: rgba(var(--red-rgb),.2); color: var(--text); }
   /* label + value in one pill, so the label can never wrap away from its button */
@@ -534,9 +540,9 @@
     cursor: pointer; transition: background .15s ease;
   }
   .chip:active { background: rgba(var(--ink-rgb),.08); }
-  .chip .ck { flex-shrink: 0; font-size: 9px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
+  .chip .ck { flex-shrink: 0; font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
   .chip .cv { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 700; }
-  .chip .caret { flex-shrink: 0; font-size: 9px; opacity: .55; }
+  .chip .caret { flex-shrink: 0; font-size: 12px; opacity: .55; }
   .chip.extra-on { background: rgba(var(--cyan-rgb),.12); border-color: rgba(var(--cyan-rgb),.4); color: var(--cyan); }
   .chip.grip-on { background: rgba(var(--grip-rgb),.12); border-color: rgba(var(--grip-rgb),.4); color: var(--grip); }
   .chip.brand-on { background: rgba(var(--brand-rgb),.12); border-color: rgba(var(--brand-rgb),.4); color: var(--brand); }
@@ -545,12 +551,61 @@
   .chip.type-warmup { background: rgba(var(--amber-rgb),.12); border-color: rgba(var(--amber-rgb),.4); color: var(--amber); }
   .ex-notes {
     width: 100%; background: var(--deep); border: 1px solid rgba(var(--ink-rgb),.1);
-    border-radius: 12px; padding: 12px 14px; font: 500 14px var(--font);
-    color: var(--text); min-height: 52px; resize: none; outline: none;
+    border-radius: 12px; padding: 11px 12px; font: 500 15px/1.45 var(--font);
+    color: var(--text); min-height: 46px; resize: none; outline: none; overflow: hidden; display: block;
   }
+  /* the plan's cues read as text above the sets; still tap to edit */
+  .note-block { display: flex; flex-direction: column; gap: 6px; }
+  .note-block.plan .ex-notes { background: rgba(var(--ink-rgb),.05); border-color: transparent; }
+  .note-block.empty .notes-label { display: none; }
+  .note-block.empty .ex-notes:not(:focus) { background: none; border: 1px dashed rgba(var(--ink-rgb),.2); }
+  .note-block.mine.empty .ex-notes:not(:focus) { border-color: rgba(var(--cyan-rgb),.5); }
+  .note-block.mine.empty .ex-notes:not(:focus)::placeholder { color: var(--cyan); }
+  .note-block .ex-notes:focus { border-color: var(--pink); }
+  .last-note { border-left: 3px solid var(--cyan); padding: 1px 0 1px 11px; font-size: 15px; font-weight: 500; line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; }
+  .last-note b { display: block; font-size: 12px; font-weight: 700; color: var(--cyan); }
+  .last-note[hidden] { display: none; }
+  /* ✓ on each set: green means done */
+  .set-tick {
+    width: 44px; height: 44px; flex-shrink: 0; padding: 0; border: none; background: none; cursor: pointer;
+    display: grid; place-items: center; touch-action: manipulation;
+  }
+  .set-tick i {
+    width: 32px; height: 32px; border-radius: 10px; border: 1.5px solid rgba(var(--ink-rgb),.45); display: grid; place-items: center;
+    font: 800 17px var(--font); color: transparent; transition: background .15s ease;
+  }
+  .set-tick.on i { background: var(--green); border-color: var(--green); color: var(--on-green); }
+  .set-row.now { border-color: var(--pink-line); }
+  .set-last { padding: 0 8px 5px 32px; font-size: 13px; font-weight: 600; color: var(--dim); }
+  .set-tags + .set-last { padding-top: 1px; }
+  .last-fill {
+    align-self: flex-start; min-height: 36px; padding: 0 12px; border-radius: 9px; cursor: pointer;
+    background: rgba(var(--ink-rgb),.06); border: none; color: rgba(var(--ink-rgb),.85); font: 600 13px var(--font);
+  }
+  .last-fill[hidden], .set-row.entry[hidden], .row-btn[hidden] { display: none; }
+  .row-btn {
+    width: 100%; min-height: 44px; border-radius: 10px; cursor: pointer; background: none;
+    border: 1px dashed rgba(var(--ink-rgb),.25); color: rgba(var(--ink-rgb),.85); font: 700 14px var(--font);
+  }
+  .edit-del { margin-left: auto; height: 36px; padding: 0 8px; border: none; background: none; color: var(--red-text); font: 700 13px var(--font); cursor: pointer; }
+  /* once type and body parts are set, the top of the log screen is one line */
+  .meta-line {
+    display: none; width: 100%; min-height: 44px; margin: -10px 0; padding: 0; align-items: center; justify-content: space-between; gap: 10px;
+    background: none; border: none; cursor: pointer; font: 600 14px var(--font); color: var(--dim); text-align: left;
+  }
+  .meta-line b { color: var(--text); font-weight: 700; }
+  .meta-line b.light { color: var(--amber); }
+  .meta-line .dt { flex-shrink: 0; }
+  #screen-log.meta-min .meta-line { display: flex; }
+  #screen-log.meta-min .date-card, #screen-log.meta-min .sel-row { display: none; }
+  #screen-log.planned .recent-btn { order: 1; }
+  #screen-log.planned .discard-link { order: 2; }
+  .untick-note { background: var(--surface); border: 1px solid var(--border2); border-radius: 12px; padding: 12px 14px; font-size: 14px; font-weight: 500; line-height: 1.45; }
+  .untick-note[hidden] { display: none; }
+  .untick-note button { display: block; margin-top: 4px; min-height: 36px; padding: 0; border: none; background: none; color: var(--pink); font: 700 14px var(--font); cursor: pointer; }
   .ex-notes:focus { border-color: var(--pink); }
   .ex-notes::placeholder { color: var(--dimmer); }
-  .notes-label { font-size: 10.5px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--dimmer); margin: 2px 2px -4px; }
+  .notes-label { font-size: 12px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--dimmer); margin: 2px 2px -4px; }
   .ex-notes.lifter { border-color: rgba(var(--cyan-rgb),.25); }
   .ex-notes.lifter:focus { border-color: var(--cyan); }
   .set-rows { display: flex; flex-direction: column; gap: 8px; }
@@ -559,7 +614,7 @@
   .ex-count-wrap { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
   .ss-add {
     height: 30px; padding: 0 12px; border-radius: 99px; border: 1px dashed var(--pink-line);
-    background: var(--pink-soft); color: var(--pink); font: 800 11px var(--font);
+    background: var(--pink-soft); color: var(--pink); font: 800 12px var(--font);
     white-space: nowrap; cursor: pointer;
   }
   .ss-add:active { background: rgba(var(--pink-rgb),.3); }
@@ -569,34 +624,34 @@
   .ss-head[hidden] { display: none; }
   .ss-letter {
     width: 24px; height: 24px; border-radius: 8px; display: grid; place-items: center; flex-shrink: 0;
-    background: var(--pink); color: #fff; font-size: 12px; font-weight: 800;
+    background: var(--pink-btn); color: #fff; font-size: 12px; font-weight: 800;
   }
-  .ss-title { font-size: 10px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
+  .ss-title { font-size: 12px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
   .ss-remove {
     margin-left: auto; height: 32px; padding: 0 12px; border-radius: 8px; flex-shrink: 0;
     background: none; border: 1px solid rgba(var(--red-rgb),.35); color: var(--red-text);
-    font: 700 11.5px var(--font); cursor: pointer; white-space: nowrap;
+    font: 700 12px var(--font); cursor: pointer; white-space: nowrap;
   }
   .ss-remove:active { background: rgba(var(--red-rgb),.2); }
   #ss-partners:empty { display: none; }
   #ss-partners { display: flex; flex-direction: column; gap: 12px; }
   .ss-block { display: flex; flex-direction: column; gap: 12px; padding-top: 14px; border-top: 1px dashed var(--pink-line); }
   .exd-chip .ss-mark {
-    flex-shrink: 0; font-size: 9px; font-weight: 800; letter-spacing: .06em; color: var(--pink);
+    flex-shrink: 0; font-size: 12px; font-weight: 800; letter-spacing: .06em; color: var(--pink);
     background: var(--pink-soft); border-radius: 99px; padding: 2px 6px;
   }
   /* review screen: a superset's cards sit together under one header */
   .ss-group { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px dashed var(--pink-line); border-radius: 20px; }
   .ss-group-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 4px; }
-  .ss-group-head .t { font-size: 10px; font-weight: 800; letter-spacing: .12em; color: var(--pink); }
+  .ss-group-head .t { font-size: 12px; font-weight: 800; letter-spacing: .12em; color: var(--pink); }
   .ss-unlink {
     height: 32px; padding: 0 12px; border-radius: 8px; background: none; border: 1px solid var(--border2);
-    color: var(--dim); font: 700 11.5px var(--font); cursor: pointer; white-space: nowrap;
+    color: var(--dim); font: 700 12px var(--font); cursor: pointer; white-space: nowrap;
   }
   .ss-unlink:active { background: var(--surface); color: var(--text); }
   /* history: superset exercises bracketed by a pink rule */
   .hist-ss { margin-top: 12px; padding-left: 10px; border-left: 2px solid var(--pink-line); }
-  .hist-ss .ss-label { font-size: 9.5px; font-weight: 800; letter-spacing: .12em; color: var(--pink); }
+  .hist-ss .ss-label { font-size: 12px; font-weight: 800; letter-spacing: .12em; color: var(--pink); }
   .hist-ss .hist-ex { margin-top: 6px; }
   .perf-link {
     display: flex; align-items: center; justify-content: center; gap: 8px;
@@ -616,15 +671,15 @@
   .rs-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 13px 14px; }
   .rs-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
   .rs-date { font-size: 13px; font-weight: 800; }
-  .rs-ago { font-size: 11px; font-weight: 700; color: var(--dimmer); flex-shrink: 0; }
-  .rs-meta { margin-top: 3px; font-size: 11px; font-weight: 600; }
+  .rs-ago { font-size: 12px; font-weight: 700; color: var(--dimmer); flex-shrink: 0; }
+  .rs-meta { margin-top: 3px; font-size: 12px; font-weight: 600; }
   .rs-ex { margin-top: 11px; }
   .rs-ex-name {
-    display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700;
+    display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700;
     color: rgba(var(--ink-rgb),.9); cursor: pointer; padding: 3px 0;
   }
   .rs-ex-name .plus { color: var(--pink); font-size: 14px; font-weight: 800; flex-shrink: 0; }
-  .rs-hint { font-size: 11.5px; font-weight: 500; color: var(--dimmer); padding: 0 20px 4px; line-height: 1.5; }
+  .rs-hint { font-size: 12px; font-weight: 500; color: var(--dimmer); padding: 0 20px 4px; line-height: 1.5; }
 
   .chip-menu {
     position: fixed; z-index: 70; background: var(--pop); border: 1px solid var(--border2);
@@ -660,9 +715,9 @@
   .hist-chips { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
   .hist-chip { background: var(--deep); border-radius: 99px; padding: 6px 12px; font-size: 12px; font-weight: 700; white-space: nowrap; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 5px; max-width: 100%; }
   .hist-chip.max { background: var(--pink-soft); border: 1px solid rgba(var(--pink-rgb),.4); color: var(--pink); }
-  .hist-chip .tech-tag { font-size: 9px; font-weight: 800; color: var(--cyan); letter-spacing: .06em; }
+  .hist-chip .tech-tag { font-size: 12px; font-weight: 800; color: var(--cyan); letter-spacing: .06em; }
   .hist-note { margin-top: 10px; font-size: 12px; font-weight: 500; color: var(--dimmer); font-style: italic; }
-  .hist-note b { font-style: normal; font-weight: 800; letter-spacing: .04em; font-size: 10px; text-transform: uppercase; margin-right: 4px; }
+  .hist-note b { font-style: normal; font-weight: 800; letter-spacing: .04em; font-size: 12px; text-transform: uppercase; margin-right: 4px; }
   .hist-note.lifter { color: rgba(var(--cyan-rgb),.85); }
   .hist-note + .hist-note { margin-top: 4px; }
   .hist-comment { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); font-size: 13px; font-weight: 600; color: rgba(var(--ink-rgb),.85); line-height: 1.5; }
@@ -673,10 +728,10 @@
   .add-ex-btn:active { background: var(--pink-soft); }
   /* workout comment */
   .cmt-wrap { display: flex; flex-direction: column; gap: 6px; }
-  .cmt-label { font-size: 11px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--dimmer); }
+  .cmt-label { font-size: 12px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--dimmer); }
   .cmt-area { width: 100%; min-height: 68px; resize: vertical; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 11px 12px; font: 500 14px var(--font); color: var(--text); outline: none; }
   .cmt-area:focus { border-color: var(--pink); }
-  .badge { font-size: 10px; font-weight: 700; padding: 4px 9px; border-radius: 99px; flex-shrink: 0; }
+  .badge { font-size: 12px; font-weight: 700; padding: 4px 9px; border-radius: 99px; flex-shrink: 0; }
   .badge.synced { background: rgba(var(--green-rgb),.12); color: var(--green); }
   .badge.local { background: rgba(var(--amber-rgb),.12); color: var(--amber); }
 
@@ -684,7 +739,7 @@
   .settings-body { display: flex; flex-direction: column; gap: 20px; }
   .set-group { display: flex; flex-direction: column; gap: 10px; }
   .set-group .gh { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-  .set-group .gh .hint { font-size: 10.5px; font-weight: 500; color: var(--dimmer); }
+  .set-group .gh .hint { font-size: 12px; font-weight: 500; color: var(--dimmer); }
   .card-list { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; overflow: hidden; }
   .row { display: flex; align-items: center; gap: 10px; padding: 13px 14px; }
   .row + .row { border-top: 1px solid rgba(var(--ink-rgb),.06); }
@@ -695,15 +750,15 @@
   }
   .row .v-input::placeholder { color: var(--dimmer); }
   .row .v-left { text-align: left; }
-  .bw-trend { font-size: 11px; font-weight: 600; white-space: nowrap; }
+  .bw-trend { font-size: 12px; font-weight: 600; white-space: nowrap; }
   .bw-trend.down { color: var(--green); }
   .bw-trend.up { color: var(--amber); }
   .maxlift-row { display: flex; align-items: center; gap: 10px; padding: 13px 14px; }
   .maxlift-row + .maxlift-row { border-top: 1px solid rgba(var(--ink-rgb),.06); }
   .maxlift-row .ml-name { font-size: 13px; font-weight: 600; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .maxlift-row .ml-val { font-size: 14px; font-weight: 800; color: var(--pink); white-space: nowrap; }
-  .maxlift-row .ml-val .x { font-size: 10px; font-weight: 600; color: var(--dim); }
-  .maxlift-row .ml-date { font-size: 10.5px; font-weight: 500; color: var(--dimmer); width: 46px; text-align: right; flex-shrink: 0; }
+  .maxlift-row .ml-val .x { font-size: 12px; font-weight: 600; color: var(--dim); }
+  .maxlift-row .ml-date { font-size: 12px; font-weight: 500; color: var(--dimmer); width: 46px; text-align: right; flex-shrink: 0; }
   .maxlift-row .ml-none { font-size: 12px; font-weight: 500; color: var(--dimmer); }
   .maxlift-row .ml-rm { color: var(--dimmer); font-size: 15px; cursor: pointer; padding: 10px 12px; margin: -8px -6px; flex-shrink: 0; }
   .maxlift-add { display: flex; align-items: center; gap: 10px; padding: 11px 14px; }
@@ -718,20 +773,20 @@
   .sync-row .sh { display: flex; align-items: center; gap: 8px; }
   .sync-row .sh .ic { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; flex-shrink: 0; }
   .sync-row .sh .nm { font-size: 12px; font-weight: 700; }
-  .sync-row .sh .status { margin-left: auto; font-size: 10px; font-weight: 700; display: flex; align-items: center; gap: 5px; }
+  .sync-row .sh .status { margin-left: auto; font-size: 12px; font-weight: 700; display: flex; align-items: center; gap: 5px; }
   .sync-row .sh .status.on { color: var(--green); }
   .sync-row .sh .status.off { color: var(--dimmer); font-weight: 600; }
   .sync-row .sh .status .dot { width: 7px; height: 7px; border-radius: 99px; background: currentColor; display: inline-block; }
   .url-input {
     margin-top: 9px; width: 100%; background: var(--deep); border: 1px solid rgba(var(--ink-rgb),.1);
-    border-radius: 10px; padding: 9px 12px; font: 500 11.5px var(--font); color: var(--text); outline: none;
+    border-radius: 10px; padding: 9px 12px; font: 500 12px var(--font); color: var(--text); outline: none;
   }
   #screen-login .url-input { margin-top: 0; }
   .url-input:focus { border-color: var(--pink); }
   .url-input::placeholder { color: var(--dimmer); }
   .help-chip {
     background: var(--pink-soft); border: 1px solid var(--pink-line); color: var(--pink);
-    font-size: 10.5px; font-weight: 700; padding: 3px 9px; border-radius: 99px; cursor: pointer;
+    font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 99px; cursor: pointer;
     font-family: inherit; margin-left: auto;
   }
 
@@ -773,18 +828,18 @@
     overflow-y: auto; padding: 22px 20px calc(22px + env(safe-area-inset-bottom));
   }
   .modal h2 { font-size: 19px; font-weight: 800; margin-bottom: 6px; }
-  .modal .modal-sub { color: var(--dim); font-size: 12.5px; font-weight: 500; margin-bottom: 16px; line-height: 1.55; }
+  .modal .modal-sub { color: var(--dim); font-size: 13px; font-weight: 500; margin-bottom: 16px; line-height: 1.55; }
   .modal ol { padding-left: 20px; font-size: 13px; font-weight: 500; line-height: 1.65; }
   .modal ol li { margin-bottom: 12px; }
   .modal code { background: var(--surface); padding: 2px 6px; border-radius: 6px; font-size: 12px; }
   .modal pre {
     background: var(--code); border: 1px solid var(--border); border-radius: 12px;
-    padding: 12px; font-size: 11px; line-height: 1.5; overflow-x: auto; margin: 8px 0 14px;
+    padding: 12px; font-size: 12px; line-height: 1.5; overflow-x: auto; margin: 8px 0 14px;
     color: var(--code-text); font-family: ui-monospace, Menlo, monospace;
   }
   .copy-btn {
     background: var(--surface); border: 1px solid var(--border2); color: var(--pink);
-    font-size: 12.5px; font-weight: 700; padding: 9px 14px; border-radius: 10px; cursor: pointer;
+    font-size: 13px; font-weight: 700; padding: 9px 14px; border-radius: 10px; cursor: pointer;
     margin-bottom: 12px; font-family: inherit;
   }
 </style>
@@ -857,7 +912,7 @@
     <div class="set-group">
       <div class="gh">
         <div class="section-label">Days since trained</div>
-        <div class="hint" style="font-size:10.5px;font-weight:500;color:var(--dimmer);">by body part</div>
+        <div class="hint" style="font-size:12px;font-weight:500;color:var(--dimmer);">by body part</div>
       </div>
       <div class="bp-grid" id="bp-recency"></div>
     </div>
@@ -885,6 +940,7 @@
       <input type="date" id="log-date-input" onchange="changeLogDate(this.value)">
     </div>
 
+    <button class="meta-line" id="meta-line" onclick="expandMeta(event)" aria-label="Change type, body parts or date"></button>
     <div class="sel-row">
       <div class="sel-box" id="type-box" onclick="openTypeMenu(event)">
         <div class="sel-label">Workout type</div>
@@ -903,6 +959,8 @@
     <button class="recent-btn" id="recent-btn" onclick="openRecent()" style="display:none;"></button>
 
     <div class="reco-note" id="reco-note" style="display:none;"></div>
+
+    <div class="last-note" id="plan-comment" style="border-color:var(--border2);" hidden></div>
 
     <div class="ex-card" id="ex-card">
       <div class="ex-card-top">
@@ -926,6 +984,12 @@
         <div class="ac-list" id="ac-list"></div>
       </div>
 
+      <div class="note-block plan">
+        <div class="notes-label">Workout notes</div>
+        <textarea class="ex-notes" id="ex-notes" rows="1" placeholder="+ Add workout notes" aria-label="Workout notes" oninput="onNotesInput(0, this.value)"></textarea>
+      </div>
+      <div class="last-note" id="last-note" hidden></div>
+      <button class="row-btn" id="tick-all" onclick="tickAll(0)" hidden></button>
       <div class="set-rows" id="set-rows"></div>
 
       <div class="set-row entry" id="entry-block">
@@ -935,14 +999,16 @@
           <input type="text" inputmode="decimal" id="in-weight" placeholder="Weight" aria-label="Weight" onkeydown="if(event.key==='Enter')logSet(0)">
           <button class="next-set-btn" onclick="logSet(0)">Next set →</button>
         </div>
+        <button class="last-fill" id="last-fill" onclick="fillLast(0)" hidden></button>
         <div class="set-extra" id="pending-extra"></div>
         <div class="chip-row" id="pending-chips"></div>
       </div>
 
-      <div class="notes-label">Workout notes</div>
-      <textarea class="ex-notes" id="ex-notes" placeholder="Plan and form cues for this exercise…" oninput="onNotesInput(0, this.value)"></textarea>
-      <div class="notes-label">Lifter’s notes</div>
-      <textarea class="ex-notes lifter" id="ex-lifter" placeholder="Your notes: how it felt, seat setting, next time…" oninput="onLifterInput(0, this.value)"></textarea>
+      <button class="row-btn" id="add-set" onclick="openEntry(0)" hidden>+ Add set</button>
+      <div class="note-block mine">
+        <div class="notes-label">Lifter’s notes</div>
+        <textarea class="ex-notes lifter" id="ex-lifter" rows="1" placeholder="+ Add your note" aria-label="Lifter’s notes" oninput="onLifterInput(0, this.value)"></textarea>
+      </div>
 
       <div id="ss-partners"></div>
     </div>
@@ -974,7 +1040,8 @@
     </div>
     <div id="summary-meta-chips" style="display:flex;gap:8px;flex-wrap:wrap;"></div>
     <div class="summary-stats" id="summary-stats"></div>
-    <div class="maxlift-hint" style="padding:0 2px;">Tap a set to edit it, or 🗑 to remove it. Tap an exercise name to rename it.</div>
+    <div class="maxlift-hint" style="padding:0 2px;">Tap a set to edit it. Tap an exercise name to rename it.</div>
+    <div class="untick-note" id="untick-note" hidden></div>
     <div id="summary-cards" style="display:flex;flex-direction:column;gap:10px;"></div>
     <button class="add-ex-btn" onclick="addExerciseToWorkout()">+ Add exercise</button>
     <div class="cmt-wrap">
@@ -1876,7 +1943,7 @@ function startLifting() {
   const label = slotList().map((ex, k) => {
     const field = sEl('ex-name', k);
     const name = (field && field.value.trim()) || ex.name;
-    return name ? name + ' · set ' + (ex.sets.length + 1) : '';
+    return name ? name + ' · set ' + ((ex.sets.findIndex(s => !s.at) + 1) || ex.sets.length + 1) : '';
   }).filter(Boolean).join('\n');
   document.getElementById('lift-lock-ex').textContent = label;
   document.getElementById('lift-lock').classList.add('open');
@@ -1995,21 +2062,29 @@ function partnerBlockHtml(k) {
       </div>
       <div class="ac-list" id="ac-list-${k}"></div>
     </div>
+    <div class="note-block plan">
+      <div class="notes-label">Workout notes</div>
+      <textarea class="ex-notes" id="ex-notes-${k}" rows="1" placeholder="+ Add workout notes" aria-label="Workout notes" oninput="onNotesInput(${k}, this.value)"></textarea>
+    </div>
+    <div class="last-note" id="last-note-${k}" hidden></div>
+    <button class="row-btn" id="tick-all-${k}" onclick="tickAll(${k})" hidden></button>
     <div class="set-rows" id="set-rows-${k}"></div>
-    <div class="set-row entry">
+    <div class="set-row entry" id="entry-block-${k}">
       <div class="top">
         <div class="set-num muted" id="entry-num-${k}">1</div>
         <input type="text" inputmode="numeric" id="in-reps-${k}" placeholder="Reps" aria-label="Reps">
         <input type="text" inputmode="decimal" id="in-weight-${k}" placeholder="Weight" aria-label="Weight" onkeydown="if(event.key==='Enter')logSet(${k})">
         <button class="next-set-btn" onclick="logSet(${k})">Next set →</button>
       </div>
+      <button class="last-fill" id="last-fill-${k}" onclick="fillLast(${k})" hidden></button>
       <div class="set-extra" id="pending-extra-${k}"></div>
       <div class="chip-row" id="pending-chips-${k}"></div>
     </div>
-    <div class="notes-label">Workout notes</div>
-    <textarea class="ex-notes" id="ex-notes-${k}" placeholder="Plan and form cues for this exercise…" oninput="onNotesInput(${k}, this.value)"></textarea>
-    <div class="notes-label">Lifter’s notes</div>
-    <textarea class="ex-notes lifter" id="ex-lifter-${k}" placeholder="Your notes: how it felt, seat setting, next time…" oninput="onLifterInput(${k}, this.value)"></textarea>
+    <button class="row-btn" id="add-set-${k}" onclick="openEntry(${k})" hidden>+ Add set</button>
+    <div class="note-block mine">
+      <div class="notes-label">Lifter’s notes</div>
+      <textarea class="ex-notes lifter" id="ex-lifter-${k}" rows="1" placeholder="+ Add your note" aria-label="Lifter’s notes" oninput="onLifterInput(${k}, this.value)"></textarea>
+    </div>
   </div>`;
 }
 // what's typed (not yet logged) in each slot's entry row — survives a rebuild of the blocks
@@ -2038,6 +2113,7 @@ function renderPartnerBlocks(typed) {
     sEl('in-weight', k).value = t[1];
     fitExName(k);
   });
+  fitNotes();
   const on = isSuperset();
   document.getElementById('ex-card').classList.toggle('ss-on', on);
   document.getElementById('ss-head-0').hidden = !on;
@@ -2444,9 +2520,10 @@ function renderDoneExercises() {
     const exs = r.idx.map(i => list[i]);
     const names = exs.map(ex => ex.name).join(' + ');
     const sets = exs.reduce((n, ex) => n + ex.sets.length, 0);
+    const done = exs.reduce((n, ex) => n + ex.sets.filter(s => s.at).length, 0);
     return `<button class="exd-chip" onclick="goToExercise(${r.idx[0]})" title="Go back to ${escapeAttr(names)}">` +
       (r.id ? '<span class="ss-mark">SS</span>' : '') +
-      `<span class="n">${escapeHtml(names)}</span><span class="c">${sets}</span></button>`;
+      `<span class="n">${escapeHtml(names)}</span><span class="c${done === sets ? ' all' : ''}">${done === sets ? '✓ ' + sets : done + '/' + sets}</span></button>`;
   };
   const runs = supersetRuns(list);
   const at = workout.currentIdx != null ? workout.currentIdx : list.length;
@@ -2510,11 +2587,30 @@ function openLogScreen(focusName) {
   renderExerciseCard();
   showScreen('log');
   fitExName();
+  fitNotes();
   // a brand-new workout opens the Workout Type picker first (not the exercise name)
   if (focusName) setTimeout(() => { try { openTypeMenu(); } catch (e) {} }, 150);
 }
 
 /* ---------- workout type + body parts ---------- */
+// one line instead of three boxes once type and body parts are set; tap it to change them
+function renderMetaLine() {
+  const parts = (workout && workout.bodyParts) || [];
+  const scr = document.getElementById('screen-log');
+  scr.classList.toggle('meta-min', !!(workout.type && parts.length));
+  scr.classList.toggle('planned', !!workout.fromPlan);
+  document.getElementById('meta-line').innerHTML =
+    `<span><b class="${LIGHT_TYPES.includes(workout.type) ? 'light' : ''}">${escapeHtml(workout.type || '')}</b> · ${escapeHtml(parts.join(', '))}</span><span class="dt">${escapeHtml(fmtShortISO(workout.dateISO))} ▾</span>`;
+  // the plan's own comment (warm-up, pacing) is for before the first exercise
+  const c = document.getElementById('plan-comment');
+  const text = workout.fromPlan && !workout.exercises.length ? String(workout.comment || '').trim() : '';
+  c.hidden = !text;
+  c.innerHTML = text ? `<b style="color:var(--dim)">Today’s plan</b>${escapeHtml(text)}` : '';
+}
+function expandMeta(e) {
+  e.stopPropagation();
+  document.getElementById('screen-log').classList.remove('meta-min');
+}
 function renderWorkoutMeta() {
   if (!workout) return;
   const tv = document.getElementById('type-value');
@@ -2639,8 +2735,11 @@ function renderExerciseCard() {
   document.getElementById('ac-list').classList.remove('open');
   if (!workout.current.pending) workout.current.pending = newPending();
   focusSlot = 0;
+  entryOpen = {};
+  renderMetaLine();
   renderPartnerBlocks(slotList().map(() => ['', '']));
   fitExName();
+  fitNotes();
   renderSetRows();
   renderPlanNext();
 }
@@ -2778,7 +2877,7 @@ function onSetEditInput() {
   if (r && w) setEditDraft = { reps: r.value, weight: w.value, rir: ri ? ri.value : null, rest: re ? re.value : null };
 }
 // one row for a committed set — used on the log screen and the review screen
-function setRowHtml(s, key, num) {
+function setRowHtml(s, key, num, last, isNow) {
   if (editingKey === key) {
     const d = setEditDraft;
     return `<div class="set-row editing">
@@ -2793,22 +2892,117 @@ function setRowHtml(s, key, num) {
           value="${escapeAttr(d && d.rir != null ? d.rir : rirLabel(s.rir))}" aria-label="Reps in reserve">
         <span class="gap"></span><span class="xl">Rest</span><input class="x-rest" id="edit-rest" type="text" placeholder="${s.restTarget ? fmtRest(s.restTarget) : '0:00'}" oninput="onSetEditInput()"
           value="${escapeAttr(d && d.rest != null ? d.rest : (s.rest ? fmtRest(s.rest) : ''))}" aria-label="Rest before this set (m:ss)">
-        <button class="rest-all" onclick="applyRestToAll('${key}')">Rest → all sets</button>
+        <button class="rest-all" onclick="applyRestToAll('${key}')">Rest → all</button>
       </div>
-      <div class="chip-row">${chipButtons(s, key)}</div>
+      <div class="chip-row">${chipButtons(s, key)}<button class="edit-del" onclick="askDeleteSet('${key}')">Delete set</button></div>
     </div>`;
   }
-  return `<div class="set-row logged ${s.max ? 'max' : ''}" onclick="startEditSet('${key}')" title="Tap to edit">
+  const live = editingHistoryIdx === null;   // a past workout has nothing left to tick
+  const review = key[0] === 'x';
+  return `<div class="set-row logged ${s.max ? 'max' : ''}${isNow ? ' now' : ''}" onclick="startEditSet('${key}')" title="Tap to edit">
     <div class="top">
       <div class="set-num">${num}</div>
       <div class="sv">${escapeHtml(String(s.reps))} <span class="u">reps</span></div>
       <div class="sv wt">${escapeHtml(String(s.weight))} <span class="u">${unit()}</span></div>
-      <button class="set-del" onclick="event.stopPropagation(); askDeleteSet('${key}')" title="Delete set" aria-label="Delete set">🗑</button>
+      ${review ? `<button class="set-del" onclick="event.stopPropagation(); askDeleteSet('${key}')" title="Delete set" aria-label="Delete set">🗑</button>` : ''}
+      ${live ? `<button class="set-tick${s.at ? ' on' : ''}" onclick="event.stopPropagation(); toggleTick('${key}')" aria-pressed="${!!s.at}" aria-label="Set ${num} done"><i>✓</i></button>` : ''}
     </div>
-    ${setTagsHtml(s, exNameForKey(key))}
+    ${setTagsHtml(s, exNameForKey(key))}${last ? `<div class="set-last">Last: ${escapeHtml(lastText(last))}</div>` : ''}
   </div>`;
 }
 
+
+/* ---------- ticking sets off ---------- */
+// A set is done once it has `at`, the time it was logged or ticked. A loaded workout's sets
+// arrive without one. Unticked sets are still saved: a tick shows progress, it doesn't gate anything.
+function toggleTick(key) {
+  if (editingKey) saveEditSet();
+  const ctx = setCtx(key);
+  if (!ctx || ctx.pending) return;
+  if (ctx.set.at) delete ctx.set.at; else ctx.set.at = Date.now();
+  persistDraft();
+  refreshEditors();
+}
+function tickAll(k) {
+  if (editingKey) saveEditSet();
+  const ex = slotEx(k);
+  if (!ex) return;
+  ex.sets.forEach(s => { if (!s.at) s.at = Date.now(); });
+  persistDraft();
+  renderSetRows();
+}
+function untickedCount() {
+  return ((workout && workout.exercises) || []).reduce((n, ex) => n + ex.sets.filter(s => !s.at).length, 0);
+}
+function renderUntickNote() {
+  const el = document.getElementById('untick-note');
+  const n = editingHistoryIdx === null ? untickedCount() : 0;
+  el.hidden = !n;
+  if (n) el.innerHTML = `${n} ${n === 1 ? 'set isn’t' : 'sets aren’t'} ticked. ${n === 1 ? 'It' : 'They'}’ll be saved as done.<button onclick="removeUnticked()">Remove ${n === 1 ? 'it' : 'them'} instead</button>`;
+}
+function removeUnticked() {
+  const n = untickedCount();
+  uiConfirm(`Remove the ${n} ${n === 1 ? 'set' : 'sets'} you didn’t tick?`, 'Remove', () => {
+    editingKey = null; setEditDraft = null; editingExIdx = null; exNameDraft = null;
+    workout.exercises.forEach(ex => { ex.sets = ex.sets.filter(s => s.at); });
+    workout.exercises = workout.exercises.filter(ex => ex.sets.length);
+    persistDraft();
+    renderSummary();
+  });
+}
+
+/* ---------- last time ---------- */
+// The most recent session of this exercise to compare with: same machine brand when both
+// sides have one, and not a deload unless that's what today is.
+function lastSession(name, brand) {
+  const n = String(name || '').trim().toLowerCase();
+  if (!n) return null;
+  const light = LIGHT_TYPES.includes(workout && workout.type);
+  let deload = null;
+  for (const w of store.history) {
+    const ex = (w.exercises || []).find(e => String(e.name || '').toLowerCase() === n && e.sets.length);
+    if (!ex) continue;
+    const brands = ex.sets.map(s => s.brand).filter(Boolean);
+    if (brand && brands.length && !brands.includes(brand)) continue;
+    if (light || !LIGHT_TYPES.includes(w.type)) return { w, ex };
+    deload = deload || { w, ex };
+  }
+  return deload;
+}
+function lastText(s) {
+  const wt = parseFloat(s.weight) ? s.weight + ' ' + unit() : '';
+  return [s.reps ? s.reps + ' reps' : '', wt].filter(Boolean).join(' × ') || '—';
+}
+function slotLast(k) {
+  const ex = slotEx(k), field = sEl('ex-name', k);
+  if (!ex) return null;
+  const b = ex.sets.find(s => s.brand);
+  return lastSession((field && field.value) || ex.name, b ? b.brand : (ex.pending && ex.pending.brand));
+}
+function renderLast(k, last) {
+  const note = sEl('last-note', k), fill = sEl('last-fill', k), ex = slotEx(k);
+  if (!note || !fill || !ex) return;
+  const text = last && String(last.ex.lifterNotes || '').trim();
+  note.hidden = !text;
+  note.innerHTML = text ? `<b>Your note last time · ${escapeHtml(fmtShortISO(last.w.dateISO))}</b>${escapeHtml(text)}` : '';
+  const s = last && last.ex.sets[ex.sets.length];
+  fill.hidden = !s;
+  fill.textContent = s ? 'Last: ' + lastText(s) + ' · use' : '';
+}
+function fillLast(k) {
+  const last = slotLast(k), s = last && last.ex.sets[slotEx(k).sets.length];
+  if (!s) return;
+  sEl('in-reps', k).value = s.reps;
+  sEl('in-weight', k).value = s.weight;
+}
+
+// A loaded exercise already has its sets, so the blank entry row waits behind "+ Add set"
+let entryOpen = {};
+function openEntry(k) {
+  entryOpen[k] = true;
+  renderSetRows();
+  sEl('in-reps', k).focus();
+}
 
 function startEditSet(key) {
   if (editingKey && editingKey !== key) saveEditSet();   // commit the set already being edited
@@ -2833,7 +3027,7 @@ function saveEditSet() {
     if (src.rest != null) ctx.set.rest = parseRest(src.rest);
   }
   // A pre-filled set from a loaded workout has no `at` until you save it here: that save is "done"
-  if (ctx.set.at == null && ctx.exIdx === undefined && workout && workout.current && editingHistoryIdx === null) {
+  if (ctx.set.at == null && workout && editingHistoryIdx === null) {
     ctx.set.at = Date.now();
   }
   editingKey = null;
@@ -2855,7 +3049,16 @@ function renderSetRows() {
     if (!ex.pending) ex.pending = newPending();
     // in a superset, sets read A1, B1, A2… so it's clear which exercise each belongs to
     const label = i => (ss ? SLOT_LETTERS[k] : '') + (i + 1);
-    rows.innerHTML = ex.sets.map((s, i) => setRowHtml(s, setKey(k, i), label(i))).join('');
+    const last = slotLast(k), next = ex.sets.findIndex(s => !s.at), left = ex.sets.filter(s => !s.at).length;
+    rows.innerHTML = ex.sets.map((s, i) => setRowHtml(s, setKey(k, i), label(i), last && last.ex.sets[i], i === next)).join('');
+    renderLast(k, last);
+    const all = sEl('tick-all', k);
+    all.hidden = left < 2;
+    all.textContent = '✓ Tick all ' + left + ' sets';
+    const typed = sEl('in-reps', k).value.trim() || sEl('in-weight', k).value.trim();
+    const showEntry = !workout.fromPlan || !ex.sets.length || entryOpen[k] || !!typed;
+    sEl('entry-block', k).hidden = !showEntry;
+    sEl('add-set', k).hidden = showEntry;
     sEl('entry-num', k).textContent = label(ex.sets.length);
     const xEl = sEl('pending-extra', k);
     if (xEl && !xEl.contains(document.activeElement)) xEl.innerHTML = pendingExtraHtml(k);
@@ -3101,7 +3304,7 @@ function confirmLeftover() {
   leftoverPick = null;
   runs.forEach((run, i) => {
     if (!pick[i]) return;
-    const filed = run.map(p => Object.assign({ name: p.name, notes: p.notes || '', lifterNotes: '', sets: (p.sets || []).map(s => Object.assign({}, s)) }, p.po != null ? { po: p.po } : {}));
+    const filed = run.map(p => Object.assign({ name: p.name, notes: p.notes || '', lifterNotes: '', sets: (p.sets || []).map(s => Object.assign({ at: Date.now() }, s)) }, p.po != null ? { po: p.po } : {}));
     if (filed.length > 1) { const id = newSupersetId(); filed.forEach(ex => { ex.superset = id; }); }
     // keep the loaded workout's order: in front of the first logged exercise planned after it
     const po = run[0].po;
@@ -3378,6 +3581,8 @@ function renderAutocomplete(query, k = 0) {
   }).join('');
 
   const exact = all.some(n => n.toLowerCase() === q);
+  // the full name is typed: get out of the way of the reps box, and show last time
+  if (exact) { box.classList.remove('open'); box.innerHTML = ''; renderSetRows(); return; }
   if (q && !exact) {
     html += `<div class="ac-item add" onclick="pickExercise(this.dataset.name, ${k})" data-name="${escapeAttr(query.trim())}">
       <span class="plus">+</span><span class="nm">Add “${escapeHtml(query.trim())}” as new exercise</span>
@@ -3577,6 +3782,7 @@ function renderSummary() {
       </div>` : cards;
   }).join('');
 
+  renderUntickNote();
   const cmt = document.getElementById('workout-comment');
   if (cmt && document.activeElement !== cmt) cmt.value = w.comment || '';
 }
@@ -4385,6 +4591,7 @@ function onExNameKey(e, k) {
   else { box.classList.remove('open'); sEl('in-reps', k).focus(); }
 }
 function onLifterInput(k, v) {
+  fitNotes();
   const ex = workout && workout.current && slotEx(k);
   if (ex) { ex.lifterNotes = v; store.active = workout; }
 }
@@ -4393,7 +4600,16 @@ function exNotesHtml(ex) {
   return (ex.notes ? `<div class="hist-note"><b>Workout notes</b>${escapeHtml(ex.notes)}</div>` : '') +
     (ex.lifterNotes ? `<div class="hist-note lifter"><b>Lifter’s notes</b>${escapeHtml(ex.lifterNotes)}</div>` : '');
 }
+// notes grow to show all their text; an empty one shrinks to a "+ Add" line
+function fitNotes() {
+  document.querySelectorAll('#ex-card .ex-notes').forEach(el => {
+    el.parentElement.classList.toggle('empty', !el.value.trim());
+    el.style.height = 'auto';
+    if (el.scrollHeight) el.style.height = el.scrollHeight + 2 + 'px';
+  });
+}
 function onNotesInput(k, v) {
+  fitNotes();
   const ex = workout && workout.current && slotEx(k);
   if (ex) { ex.notes = v; store.active = workout; }
 }
