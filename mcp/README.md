@@ -79,7 +79,7 @@ Custom connectors need a Pro, Max, Team or Enterprise plan.
 | `get_workout` | Every exercise and set of one workout |
 | `exercise_history` | All sets of one exercise over time, with best set and estimated 1RM |
 | `workout_stats` | Volume, set counts and days since each body part was trained |
-| `save_template` | Save a prefilled workout (sets, notes, supersets) that shows up in the app under **Load a workout** |
+| `save_template` | Save a prefilled workout (sets, notes, supersets, exercise options) that shows up in the app under **Load a workout** |
 | `list_templates` | The saved workouts waiting in the app, or one in full |
 | `delete_template` | Remove a saved workout on every device |
 | `log_workout` | Add a completed workout |
