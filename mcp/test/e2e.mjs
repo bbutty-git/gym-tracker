@@ -380,6 +380,15 @@ await call('save_template', { name: 'Lifter notes test', exercises: [{ name: 'Cu
 const lnT = fake.current().templates.find((t) => t.name === 'Lifter notes test')?.exercises[0];
 ok('saved workouts keep workout notes but leave lifter\'s notes blank', lnT?.notes === 'Slow' && lnT.lifterNotes === undefined, JSON.stringify(lnT));
 
+/* ---------- long histories ---------- */
+const before = fake.current().history;
+const oldOnes = Array.from({ length: 250 }, (_, i) => ({ dateISO: '2024-01-01', startedAt: 1704100000000 - i * 86400000, type: 'Strength',
+  bodyParts: ['Chest'], exercises: [{ name: 'Bench Press', notes: '', sets: [{ reps: '5', weight: '100', type: 'working', max: false, extra: null }] }] }));
+fake.current().history = [...before, ...oldOnes];
+await call('log_workout', { type: 'Strength', bodyParts: ['Chest'], exercises: [{ name: 'Bench Press', sets: [{ reps: 5, weight: 100 }] }] });
+ok('logging a workout never drops old ones', fake.current().history.length === before.length + 251, String(fake.current().history.length));
+fake.current().history = before;
+
 /* ---------- token isolation ---------- */
 const bogus = await rpc('tools/list', {}, 'not-a-real-token');
 ok('a forged bearer token is rejected', !bogus.result, JSON.stringify(bogus).slice(0, 200));

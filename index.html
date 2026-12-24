@@ -1220,11 +1220,26 @@ const FLAME_LG = FLAME.replace(/width="10" height="10"/, 'width="16" height="16"
 const CLOCK = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,.4)" stroke-width="2"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>';
 
 /* ================= state ================= */
+// Every workout is kept, forever, so history is stored without the set fields that are
+// just their default. That's most of its size, and a phone only gives a web app a few MB.
+// Reading puts the defaults back, so the rest of the app always sees full sets.
+const SET_DEFAULTS = { type: 'working', max: false, extra: null, grip: null, brand: null, tempo: null, rir: null, rest: null };
+function packHistory(hist) {
+  return JSON.stringify(hist, function (k, v) {
+    return k in SET_DEFAULTS && v === SET_DEFAULTS[k] && this.reps !== undefined ? undefined : v;
+  });
+}
+function unpackWorkout(w) {
+  ((w && w.exercises) || []).forEach(ex => ((ex && ex.sets) || []).forEach(s => {
+    for (const k in SET_DEFAULTS) if (s[k] === undefined && !(k === 'extra' && s.tech)) s[k] = SET_DEFAULTS[k];   // old tech tags still need migrating
+  }));
+  return w;
+}
 const store = {
   get settings() { return JSON.parse(localStorage.getItem('gymf.settings') || '{"unit":"lbs"}'); },
   set settings(v) { localStorage.setItem('gymf.settings', JSON.stringify(v)); },
-  get history()  { return JSON.parse(localStorage.getItem('gymf.history') || '[]'); },
-  set history(v) { localStorage.setItem('gymf.history', JSON.stringify(v)); },
+  get history()  { return JSON.parse(localStorage.getItem('gymf.history') || '[]').map(unpackWorkout); },
+  set history(v) { localStorage.setItem('gymf.history', packHistory(v)); },
   get active()   { return JSON.parse(localStorage.getItem('gymf.active') || 'null'); },
   set active(v)  { v === null ? localStorage.removeItem('gymf.active') : localStorage.setItem('gymf.active', JSON.stringify(v)); },
   get templates() { try { const t = JSON.parse(localStorage.getItem('gymf.templates') || '[]'); return Array.isArray(t) ? t : []; } catch (e) { return []; } },
@@ -3121,7 +3136,11 @@ function recordWorkout(force) {
   finishedWorkout = workout;
   const hist = store.history;
   hist.unshift(workout);
-  store.history = hist.slice(0, 200);
+  try { store.history = hist; }
+  catch (e) {             // phone storage is full: keep the workout open rather than lose it
+    toast('Phone storage is full, so this isn’t saved yet. Export your data in Settings.');
+    return;
+  }
   workout = null;
   store.active = null;
   syncPush();
@@ -3976,7 +3995,7 @@ function mergeRemote(remote) {
   merged.sort((a, b) => (b.startedAt || 0) - (a.startedAt || 0));
   const rescued = repairStrandedDrafts(merged);   // a device still on the old build can send one
   merged.forEach(w => { if (consolidateBrandNames(w, s.brands || [])) w.editedAt = Date.now(); });
-  store.history = merged.slice(0, 200);
+  store.history = merged;   // never trim: the next push would erase the trimmed workouts from the cloud too
   announceRecovered(rescued);
   s.deletedWorkouts = [...del].slice(-500);
   // profile is last-write-wins as a block: only adopt the remote profile if it was
